@@ -5,6 +5,7 @@ import io
 import json
 import os
 import urllib.error
+import zipfile
 
 import pytest
 
@@ -35,7 +36,7 @@ class Web:
         said = next(v for k, v in self.answers.items() if k in url)
         if isinstance(said, Exception):
             raise said
-        return said.encode()
+        return said if isinstance(said, bytes) else said.encode()
 
 
 def want(root, app, refs, **over):
@@ -241,3 +242,65 @@ def test_an_answer_too_large_or_not_https_is_refused(monkeypatch):
         raw.http_get("https://x.y/")
     with pytest.raises(raw.FetchError, match="not https"):
         raw.http_get("http://x.y/")
+
+
+COLUMNS = ("TradingDateTime,MifidInstrumentID,MifidPrice,MifidPriceNotation,MifidCurrency,MmtMarketMechanism,"
+           "MmtNegotiationIndicator,MmtModificationIndicator,MmtBenchMarkIndicator,MmtContributionToPrice,Venue,MissingPrice")
+ISIN = "FR0000000001"
+
+
+def trade(at, price, isin=ISIN, **over):
+    row = {"TradingDateTime": at, "MifidInstrumentID": isin, "MifidPrice": price, "MifidPriceNotation": "MONE",
+           "MifidCurrency": "EUR", "MmtMarketMechanism": "1", "MmtNegotiationIndicator": "-",
+           "MmtModificationIndicator": "-", "MmtBenchMarkIndicator": "-", "MmtContributionToPrice": "-",
+           "Venue": "XPAR", "MissingPrice": "", **over}
+    return ",".join(f'"{row[c]}"' for c in COLUMNS.split(","))
+
+
+def trades(*rows):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("Trades.csv", "(c) a notice, with commas\n\n" + "\n\n".join([COLUMNS, *rows]) + "\n")
+    return out.getvalue()
+
+
+def test_the_euronext_close_is_the_last_ordinary_trade_of_a_day_that_is_over(tmp_path):
+    want(tmp_path, "garden", [f"euronext:PAR.{ISIN}"])
+    late = "2026-12-04T16:50:00.000000Z"
+    web = Web(EQUITIES=trades(
+        trade("2026-12-04T16:35:10.500000Z", "12.50"), trade("2026-12-04T09:00:00.000000Z", "11"),
+        trade("2026-12-03T16:35:00.000000Z", "10"), trade(late, "99", MmtMarketMechanism="4"),
+        trade(late, "98", MmtNegotiationIndicator="NLIQ"), trade(late, "97", MmtModificationIndicator="CANC"),
+        trade(late, "96", Venue="XMLX"), trade(late, "95", isin="FR0000000002")))
+    assert go(tmp_path, web)["faults"] == {}
+    close = read(tmp_path, "personal")[f"euronext:PAR.{ISIN}"]
+    assert (close["price"], close["currency"], close["event_time"]) == (12.5, "EUR", "2026-12-04T16:35:10Z")
+    assert f"euronext:PAR.{ISIN}" not in read(tmp_path, "open")
+    assert not [u for u in web.urls if "ETFS_FUNDS" in u]
+
+
+@pytest.mark.parametrize(("hour", "price"), [((14, 0), 10), ((17, 14), 10), ((17, 15), 12)])
+def test_a_euronext_day_still_trading_is_not_a_close(tmp_path, hour, price):
+    want(tmp_path, "garden", [f"euronext:PAR.{ISIN}"])
+    web = Web(EQUITIES=trades(trade("2026-12-03T16:35:00.000000Z", "10"), trade("2026-12-04T13:00:00.000000Z", "12")))
+    go(tmp_path, web, now=dt.datetime(2026, 12, 4, *hour, tzinfo=dt.UTC))
+    assert read(tmp_path, "personal")[f"euronext:PAR.{ISIN}"]["price"] == price
+
+
+def test_a_fund_is_looked_for_in_the_second_file(tmp_path):
+    want(tmp_path, "garden", [f"euronext:PAR.{ISIN}", "euronext:PAR.LU0000000002", "euronext:XXX.FR0000000001"])
+    web = Web(EQUITIES=trades(trade("2026-12-04T16:35:00.000000Z", "12")),
+              ETFS_FUNDS=trades(trade("2026-12-04T16:35:00.000000Z", "55", isin="LU0000000002")))
+    assert list(go(tmp_path, web)["faults"]) == ["euronext:XXX.FR0000000001"]
+    assert read(tmp_path, "personal")["euronext:PAR.LU0000000002"]["price"] == 55
+
+
+@pytest.mark.parametrize(("said", "asked"), [
+    ("<html>", 2), (trades().replace(b"PK", b"XX"), 2), (raw.FetchError("marketdata.euronext.com: HTTP 404"), 2),
+    (raw.FetchError("marketdata.euronext.com: HTTP 403", stop=True), 1), (trades(), 2),
+    (trades(trade("2026-12-04T16:35:00.000000Z", "0")), 2)])
+def test_a_euronext_file_without_a_close_gives_no_price(tmp_path, said, asked):
+    want(tmp_path, "garden", [f"euronext:PAR.{ISIN}"])
+    web = Web(euronext=said)
+    assert list(go(tmp_path, web)["faults"]) == [f"euronext:PAR.{ISIN}"]
+    assert len([u for u in web.urls if "euronext" in u]) == asked and read(tmp_path, "personal") == {}

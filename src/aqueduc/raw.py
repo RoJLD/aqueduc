@@ -18,8 +18,8 @@ from pathlib import Path
 
 from .feed import OWNER, instant, stamp, write_json
 
-MAX_BYTES = 8 * 1024 * 1024
-TIMEOUT = 30
+MAX_BYTES = 64 * 1024 * 1024
+TIMEOUT = 120  # Euronext prepares its file when asked
 
 
 class FetchError(RuntimeError):
