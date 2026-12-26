@@ -9,6 +9,7 @@ Today it collects one topic, `marche/cours` (prices):
 |---|---|---|---|
 | European Central Bank | euro reference rates (CHF, DKK, GBP, JPY, USD) | `open` | none |
 | Binance, public market data | last trade of a crypto pair | `personal` | none |
+| Euronext, published trades | daily close (Paris, Amsterdam, Brussels, Lisbon), by ISIN | `personal` | none |
 | Stooq | daily close (US, Germany, Japan, Hong Kong, Hungary) | `personal` | a free key of your own |
 
 The terms each one was read in are in [docs/sources.md](docs/sources.md). No paid service.
@@ -35,7 +36,7 @@ All in the common folder that `HUB_DATA` names:
 
 | File | Who writes it |
 |---|---|
-| `<app>/shared/wants/marche/cours.json` | the app: public references alone (`stooq:AAPL.US`, `binance:BTC/USDT`) |
+| `<app>/shared/wants/marche/cours.json` | the app: public references alone (`euronext:PAR.<ISIN>`, `stooq:AAPL.US`, `binance:BTC/USDT`) |
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |
