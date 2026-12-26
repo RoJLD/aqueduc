@@ -25,6 +25,7 @@ KINDS = ("EQUITIES", "ETFS_FUNDS")  # an ISIN does not say which: the second is 
 URL = "https://marketdata.euronext.com/data-reporting-service/trades-file/download/{kind}/SINCE_PREVIOUS_TRADING_DAY/{city}"
 # The last trades are at 17:40 in Paris, 16:40 UTC in winter, and are published within fifteen minutes.
 DAY_OVER = dt.time(17, 15)
+NO_TRADE = "no trade in the last two trading days"
 MAX_CSV = 1024 * 1024 * 1024
 # An ordinary trade of the order book: not negotiated, nor at a reference price, nor cancelled or amended.
 ORDINARY = {"MifidPriceNotation": "MONE", "MmtMarketMechanism": "1", "MmtNegotiationIndicator": "-",
@@ -32,6 +33,14 @@ ORDINARY = {"MifidPriceNotation": "MONE", "MmtMarketMechanism": "1", "MmtNegotia
             "MissingPrice": ""}
 
 Close = tuple[dt.datetime, str, str]  # when, the price, the currency
+
+
+def fresh(read: dt.datetime, now: dt.datetime) -> bool:
+    """What an app read is still worth showing: no trading day ended since, and a city's file is several megabytes."""
+    day = now if now.time() >= DAY_OVER else now - dt.timedelta(days=1)
+    while day.weekday() > 4:
+        day -= dt.timedelta(days=1)
+    return dt.datetime.combine(day.date(), DAY_OVER, dt.UTC) <= read <= now
 
 
 def _rows(body: bytes):
@@ -61,7 +70,7 @@ def _closes(body: bytes, isins: set[str], venues: set[str], known: dt.datetime) 
 
 
 def _city(city: str, isins: set[str], web, got: Got) -> None:
-    left, why = set(isins), "no trade in the last two trading days"
+    left, why = set(isins), NO_TRADE
     for kind in KINDS:
         if not left:
             return
@@ -85,7 +94,10 @@ def _city(city: str, isins: set[str], web, got: Got) -> None:
             except ValueError as e:
                 got.faults[ref] = f"no usable close ({type(e).__name__})"
     for isin in left:
-        got.faults.setdefault(f"euronext:{city}.{isin}", why)
+        ref = f"euronext:{city}.{isin}"
+        got.faults.setdefault(ref, why)
+        if got.faults[ref] == NO_TRADE:
+            got.none.add(ref)
 
 
 def collect(refs: list[str], web, now: dt.datetime, env) -> Got:
