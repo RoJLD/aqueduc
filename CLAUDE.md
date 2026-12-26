@@ -1,6 +1,6 @@
 # Aqueduc: rules for working in this repo
 
-- Private, **written as if public**: no real name, private repository, machine, home folder, key, setting or datum in the code,
+- **Public**: no real name (the licence's notice aside), private repository, machine, home folder, key, setting or datum in the code,
   the tests, the docs or a commit message. Tests use invented data and never the network.
 - A key is read from the environment, passed as `secret` to `web.get`, and never logged, stored or put in an error.
 - A source enters with its terms in `docs/sources.md` and one right of use; unknown terms mean `personal`. No paid service, no way

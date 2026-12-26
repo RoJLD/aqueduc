@@ -3,6 +3,8 @@ name = "aqueduc"
 version = "0.1.0"
 description = "One collection of public data for the apps that delegate theirs, each record with its right of use."
 requires-python = ">=3.12"
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md", "NOTICE"]
 dependencies = []
 
 [project.optional-dependencies]
@@ -12,7 +14,7 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5"]
 aqueduc = "aqueduc.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

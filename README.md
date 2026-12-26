@@ -47,9 +47,9 @@ The feeds are the hub kit's format 1. `etl` is the role: the project's name does
 - A record of one right of use is refused in the other's file. **A company is given the `open` folder alone.**
 - The raw copies are never deleted by Aqueduc.
 
-## Written as if public
+## What never enters the repository
 
-The repository is private and may open later. Keys, settings, wants and data never enter it: they live in the environment and
+Keys, settings, wants and data never enter it: they live in the environment and
 in the common folder. A key is sent to its source and written nowhere, errors included; a test checks it. The tests use
 invented data and no network.
 
@@ -57,4 +57,7 @@ invented data and no network.
 pip install -e ".[dev]" && ruff check . && pytest --cov=aqueduc
 ```
 
-No licence is chosen yet: until then all rights are reserved.
+## Licence
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free for any noncommercial purpose. A paid use needs a commercial licence first
+([NOTICE](NOTICE)). It covers the code; the data keep the terms of their sources ([docs/sources.md](docs/sources.md)).
