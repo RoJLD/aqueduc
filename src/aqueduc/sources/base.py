@@ -13,6 +13,8 @@ from ..feed import stamp
 class Got:
     records: list[dict] = field(default_factory=list)
     faults: dict[str, str] = field(default_factory=dict)  # a reference, or the source's name: why it gave nothing
+    # The references the source did answer for, with nothing to give: asking again soon would say the same.
+    none: set[str] = field(default_factory=set)
 
 
 def price_record(*, ref: str, family: str, source: str, usage: str, price: object, currency: str,

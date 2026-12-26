@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import http.client
 import json
 import time
 import urllib.error
@@ -16,6 +17,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+from . import __version__
 from .feed import OWNER, instant, stamp, write_json
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -35,38 +37,33 @@ def http_get(url: str) -> bytes:
     host = urllib.parse.urlsplit(url).hostname
     if not url.startswith("https://"):
         raise FetchError(f"{host}: not https")
-    req = urllib.request.Request(url, headers={"User-Agent": "aqueduc/0.1"})  # noqa: S310  https, checked above
+    agent = {"User-Agent": f"aqueduc/{__version__}"}
+    req = urllib.request.Request(url, headers=agent)  # noqa: S310  https, checked above
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310
             body = r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         raise FetchError(f"{host}: HTTP {e.code}", stop=e.code in (401, 403, 418, 429)) from None
-    except (urllib.error.URLError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
         raise FetchError(f"{host}: {type(getattr(e, 'reason', e)).__name__}") from None
     if len(body) > MAX_BYTES:
         raise FetchError(f"{host}: more than {MAX_BYTES} bytes")
     return body
 
 
-class Live:
-    """Asks the sources and keeps what they answer."""
+class Direct:
+    """Asks the sources and writes nothing."""
 
     needs_key = True
 
-    def __init__(self, root: Path, now: dt.datetime, get: Callable[[str], bytes] = http_get,
+    def __init__(self, get: Callable[[str], bytes] = http_get,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
                  sleep: Callable[[float], None] = time.sleep) -> None:
-        self.run = now.strftime("%Y%m%dT%H%M%SZ")
-        self._dir = root / OWNER / "raw" / self.run
         self._get, self._clock, self._sleep = get, clock, sleep
-        self._index: list[dict] = []
         self._asked: set[str] = set()
-        self._refs: list[str] = []
 
-    def refs(self, wanted: list[str]) -> list[str]:
-        """The references of this run, kept with its answers so that a replay asks the same."""
-        self._refs = wanted
-        return wanted
+    def now(self) -> dt.datetime:
+        return self._clock().replace(microsecond=0)
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0) -> tuple[bytes, dt.datetime]:
         """The answer, and when it was known here. ``secret``: parameters sent and never kept."""
@@ -77,7 +74,28 @@ class Live:
         body = self._get(url + ("&" + urllib.parse.urlencode(secret) if secret else ""))
         if any(v and v.encode() in body for v in (secret or {}).values()):
             raise FetchError(f"{host}: the answer repeats the key, it is not kept", stop=True)
-        at = self._clock().replace(microsecond=0)
+        return body, self.now()
+
+
+class Live(Direct):
+    """Asks the sources and keeps what they answer."""
+
+    def __init__(self, root: Path, now: dt.datetime, get: Callable[[str], bytes] = http_get,
+                 clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
+                 sleep: Callable[[float], None] = time.sleep) -> None:
+        super().__init__(get, clock, sleep)
+        self.run = now.strftime("%Y%m%dT%H%M%SZ")
+        self._dir = root / OWNER / "raw" / self.run
+        self._index: list[dict] = []
+        self._refs: list[str] = []
+
+    def refs(self, wanted: list[str]) -> list[str]:
+        """The references of this run, kept with its answers so that a replay asks the same."""
+        self._refs = wanted
+        return wanted
+
+    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0) -> tuple[bytes, dt.datetime]:
+        body, at = super().get(url, secret, pause)
         self._dir.mkdir(parents=True, exist_ok=True)
         name = f"{len(self._index):04d}.bin"
         path = self._dir / name

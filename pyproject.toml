@@ -1,6 +1,6 @@
 [project]
 name = "aqueduc"
-version = "0.1.0"
+dynamic = ["version"]
 description = "One collection of public data for the apps that delegate theirs, each record with its right of use."
 requires-python = ">=3.12"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
@@ -16,6 +16,9 @@ aqueduc = "aqueduc.cli:main"
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "aqueduc.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

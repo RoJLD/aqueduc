@@ -15,6 +15,11 @@ PAIR = re.compile(r"^binance:([A-Z0-9]{1,15})/([A-Z0-9]{2,10})$")
 URL = "https://data-api.binance.vision/api/v3/ticker/24hr?symbol={symbol}"
 
 
+def fresh(read: dt.datetime, now: dt.datetime) -> bool:
+    """What an app read is still worth showing: a pair trades all day."""
+    return dt.timedelta(0) <= now - read < dt.timedelta(minutes=5)
+
+
 def collect(refs: list[str], web, now: dt.datetime, env) -> Got:
     """The last trade of each pair, in the pair's own quote: USDT is not USD."""
     got = Got()

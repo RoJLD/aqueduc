@@ -31,6 +31,11 @@ URL = "https://stooq.com/q/d/l/?s={symbol}&d1={a:%Y%m%d}&d2={b:%Y%m%d}&i=d"
 OVER_QUOTA = "Exceeded the daily hits limit"
 
 
+def fresh(read: dt.datetime, now: dt.datetime) -> bool:
+    """What an app read is still worth showing: one close a day, and a daily quota."""
+    return dt.timedelta(0) <= now - read < dt.timedelta(hours=1)
+
+
 def _last_close(body: bytes, close: dt.time, known: dt.datetime) -> tuple[str, dt.datetime]:
     """The last close already past when it was read: a day still trading is left out."""
     text = body.decode("utf-8", "replace")

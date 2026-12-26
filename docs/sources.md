@@ -1,43 +1,78 @@
 # The sources and their right of use
 
 A source enters with its terms, the date they were read, and one right of use. When the terms are unknown or doubtful, it is
-`personal`.
+`personal`. This is a reading of public terms, not legal advice.
+
+## At a glance
+
+| | ECB | Binance | Euronext | Stooq |
+|---|---|---|---|---|
+| Right of use | `open` | `personal` | `personal` | `personal` |
+| The person, for their own use | yes | yes | yes | yes, with their own key |
+| An app given free of charge, each person's copy asking the source itself | yes | for personal, non-commercial use | yes, for personal use | each with their own key |
+| Prices passed on to someone else (a server, a shared file, a public page) | yes, source quoted | no | not here: the terms are unclear | no: terms unknown |
+| A paid app, or a company's use | yes, source quoted | no: written licence first | not here: agreement as soon as there is a fee or a gain | no: terms unknown |
+| To show | « Source: ECB statistics » | Binance, and the pair | Euronext, and the price's date | Stooq, and the price's date |
+| Key, account | none | none | none | free key |
+
+Three rules follow for an app that carries the readers:
+
+- It asks the sources **from the person's own computer**. A server that asks once and serves everyone passes the data on.
+- It asks with `personal=True` only when the person who runs it uses the prices for themselves. A company's copy asks with
+  `personal=False`.
+- It shows the record's `source` and `event_time` beside the price, and ships no price: not in its tests, its examples or its
+  installer.
+
+Aqueduc's own licence comes on top: noncommercial use only, whatever the source allows ([LICENSE.md](../LICENSE.md)).
 
 ## European Central Bank: `open`
 
-- Euro reference rates, from its data portal (`data-api.ecb.europa.eu`).
-- Terms: the [disclaimer on the reuse of its statistics](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html),
-  read on 2026-12-26: free reuse, commercial or not, if the source is quoted and the figures are not modified. The feed names it
-  « BCE, taux de référence » in `source`.
+- **What:** euro reference rates (CHF, DKK, GBP, JPY, USD), from its data portal (`data-api.ecb.europa.eu`).
+- **Terms:** its [policy on the reuse of its statistics](https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html),
+  read on 2026-12-26.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions:** the source is quoted and the statistics are not modified. A converted amount is the app's own figure: it is not
+  shown as an ECB statistic. The policy does not cover third parties' data; these rates are the ECB's own.
+- **In the feed:** `source` is « BCE, taux de référence ».
 
 ## Binance: `personal`
 
-- [Market data only addresses](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only)
-  (`data-api.binance.vision`): no key, no account.
-- Terms: the [Binance Vision terms of use](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf), read on 2026-12-26.
-  Personal trading on one's own account and non-commercial use are allowed; a commercial product, or use for a third party,
-  needs a written licence. They speak of the published datasets; the live address is held to the same limit.
-- The price is in the pair's own quote: `USDT` is not `USD`.
+- **What:** the last trade of a pair, from its [market data only address](https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only)
+  (`data-api.binance.vision`).
+- **Terms:** the [Binance Vision terms](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf), version 1.1 of
+  2026-12-21, read on 2026-12-26.
+- **Allowed:** non-commercial use under CC BY-NC-SA 4.0, and personal trading on one's own account; keeping a copy for that use.
+- **Not allowed:** a commercial product or service, hosting or passing on the data or a feed made from them, use for a third
+  party, going around the rate limits. A commercial use needs a written licence from Binance.
+- **Doubt:** the terms speak of the published datasets « and associated endpoints » and do not name the live address. It is held
+  to the same limits.
+- The price is in the pair's own quote: `USDT` is not `USD`. Ask `binance:BTC/EUR` for euros.
 
 ## Euronext: `personal`
 
-- The [trades it publishes](https://marketdata.euronext.com/data-reporting-service/trades-file) free of charge, fifteen minutes
-  late, as European law asks (article 13 of MiFIR): one file a city and a kind of title, no key, no account.
-- Terms: its [terms for delayed data](https://www.euronext.com/sites/default/files/stld/terms_and_conditions_for_delayed_data.pdf),
-  read on 2026-12-26: no restriction on use, except distribution: Euronext quoted with its notice, and an agreement as soon as a
-  fee or a commercial benefit comes with it. They say nothing of a program that downloads. Held `personal` until someone decides
-  what a company may do with it.
+- **What:** the [trades it publishes](https://marketdata.euronext.com/data-reporting-service/trades-file) free of charge, fifteen
+  minutes late, as European law asks (article 13 of MiFIR): one file a city and a kind of title.
+- **Terms:** its [terms for delayed data](https://www.euronext.com/sites/default/files/stld/terms_and_conditions_for_delayed_data.pdf),
+  marked 2019, read on 2026-12-26. Each file repeats that using it is accepting them.
+- **Allowed:** use, without restriction other than on distribution.
+- **Conditions of a distribution:** Euronext named as the source, with its notice (« © year Euronext N.V. All Rights
+  Reserved », then the text of clause 5). A fee, even a general one for the service, or any commercial benefit needs an agreement
+  with Euronext first.
+- **Doubt:** the notice itself says the data may not be passed on unless Euronext authorises it, and the terms say nothing of a
+  program that downloads. Held `personal`: not passed on, even free of charge, until someone decides what a company may do.
 - Read for Paris, Amsterdam, Brussels and Lisbon, as `euronext:PAR.<ISIN>`. The close is worked out here: the last ordinary
   trade of the order book, the closing auction's when there was one. A title without a trade in two trading days has none, and
   a fund that trades little may close away from its last quote.
-- Each day's files are kept whole with the raw copies: about 6 MB for Paris, 3 MB for Amsterdam.
+- Aqueduc's own runs keep each day's files whole with the raw copies: about 6 MB for Paris, 3 MB for Amsterdam. An app that
+  carries the readers keeps only the closes it asked for.
 
 ## Stooq: `personal`
 
-- Daily closes as CSV (`stooq.com/q/d/l/`), with a free key asked for on its site since March 2026, behind a CAPTCHA: the person
-  gets it themselves, Aqueduc never goes around it.
-- Terms: its own could not be read on 2026-12-26; [a directory of APIs](https://apis.io/apis/stooq/stooq-q-api/) says free for
+- **What:** daily closes as CSV (`stooq.com/q/d/l/`), with a free key asked for on its site since March 2026, behind a CAPTCHA: the
+  person gets it themselves, Aqueduc never goes around it.
+- **Terms:** its own could not be read on 2026-12-26; [a directory of APIs](https://apis.io/apis/stooq/stooq-q-api/) says free for
   non-commercial use, with a daily quota. A spent quota stops the source until the next run.
+- **Conditions kept here:** one person, one key, their own use. The key is never shipped with an app.
 - London is not read: its titles are quoted in pence or in pounds. Paris is not among the markets known here.
 
 ## Not found

@@ -18,9 +18,17 @@ PUBLISHED = dt.time(15, 0, tzinfo=dt.UTC)
 URL = "https://data-api.ecb.europa.eu/service/data/EXR/D.{cur}.EUR.SP00.A?startPeriod={a}&endPeriod={b}&format=csvdata"
 
 
+def fresh(read: dt.datetime, now: dt.datetime) -> bool:
+    """What an app read is still worth showing: one rate a day, at an hour that varies."""
+    return dt.timedelta(0) <= now - read < dt.timedelta(hours=1)
+
+
 def collect(refs: list[str], web, now: dt.datetime, env) -> Got:
     """The last rate of each currency for one euro, as ``ecb:EUR/USD``; asked whatever the apps want."""
     got = Got()
+    for ref in set(refs) - {f"ecb:EUR/{cur}" for cur in CURRENCIES}:
+        got.faults[ref] = "not a rate this source is read for (docs/sources.md)"
+        got.none.add(ref)
     url = URL.format(cur="+".join(CURRENCIES), a=(now - dt.timedelta(days=7)).date(), b=now.date())
     try:
         body, known = web.get(url)
