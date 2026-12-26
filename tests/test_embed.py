@@ -9,7 +9,7 @@ import pytest
 
 import aqueduc
 from aqueduc import embed, raw
-from test_aqueduc import ISIN, KEY, NOW, Web, trade, trades
+from test_aqueduc import ISIN, KEY, NOW, Web, ticker, trade, trades
 
 BTC, USD, SHARE = "binance:BTC/USDT", "ecb:EUR/USD", f"euronext:PAR.{ISIN}"
 FILE = trades(trade("2026-12-04T16:35:00.000000Z", "12.5"))
@@ -97,6 +97,18 @@ def test_every_reference_asked_for_is_answered_or_explained():
     refs = [USD, "ecb:EUR/SEK", "binance:BTC", "euronext:XXX.FR0000000001", "stooq:AAPL.US", "other:X", "x"]
     got = ask(refs, Web(**{"ecb.europa.eu": DOWN}))
     assert got.records == {} and set(got.faults) == set(refs) and got.faults[USD] == "down"
+
+
+def test_a_price_of_a_moment_after_the_call_began_is_returned():
+    times = iter(NOW + dt.timedelta(seconds=s) for s in range(99))
+    web = Web(binance=ticker(at=NOW + dt.timedelta(seconds=1)))
+    got = aqueduc.prices([BTC], personal=True, web=aqueduc.Direct(get=web, clock=lambda: next(times)))
+    assert got.faults == {} and got.records[BTC]["event_time"] == "2026-12-05T06:00:01Z"
+
+
+def test_a_price_too_old_is_not_returned_and_is_said():
+    got = ask([BTC], Web(binance=ticker(at=NOW - dt.timedelta(days=8))))
+    assert got.records == {} and got.faults == {BTC: "its last price is more than 7 days old"}
 
 
 def test_a_source_that_breaks_never_breaks_the_app(monkeypatch):

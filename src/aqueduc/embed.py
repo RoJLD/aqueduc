@@ -118,12 +118,15 @@ def prices(refs: Iterable[str], *, personal: bool, cache: Path | str | None = No
                     fault = None if ref in new else got.faults.get(ref) or got.faults.get(source.NAME) or "no price"
                     read[ref] = {"at": feed.stamp(now), "answered": ref in new or ref in got.none, "fault": fault,
                                  "record": new.get(ref) or read.get(ref, {}).get("record")}
+            known = web.now()  # a price may be of a moment after the call began
             for ref in mine:
-                entry = read[ref]
-                if entry["record"] and _recent(entry["record"]["event_time"], now):
-                    out.records[ref] = entry["record"]
-                if entry["fault"]:
-                    out.faults[ref] = entry["fault"]
+                record, fault = read[ref]["record"], read[ref]["fault"]
+                if record and _recent(record["event_time"], known):
+                    out.records[ref] = record
+                elif not fault:
+                    fault = f"its last price is more than {KEEP.days} days old"
+                if fault:
+                    out.faults[ref] = fault
         if changed:
             _save(path, read)
     for unknown in wanted.values():
