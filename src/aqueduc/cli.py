@@ -1,4 +1,4 @@
-"""aqueduc run | replay RUN | wants: one collection for the apps that delegate theirs."""
+"""aqueduc run | replay RUN | wants | ask FILE | fetch | files: one collection for the apps that delegate theirs."""
 
 from __future__ import annotations
 
@@ -7,8 +7,11 @@ import datetime as dt
 import json
 import os
 import sys
+from collections.abc import Mapping
+from pathlib import Path
 
-from . import feed
+from . import feed, files, torrent
+from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
 
@@ -26,6 +29,33 @@ def _replay(root, name: str) -> dict:
     return {**report, "records": records}
 
 
+def _limit(env: Mapping[str, str]) -> int:
+    """The room files may take, in bytes. It has no default: it is the person's choice."""
+    try:
+        gigabytes = float(env.get("AQUEDUC_FILES_MAX_GB", ""))
+        if 0 < gigabytes < 1e6:
+            return int(gigabytes * 1e9)
+    except ValueError:
+        pass
+    raise feed.SetupError("AQUEDUC_FILES_MAX_GB is not set: the room the files may take, in gigabytes")
+
+
+def _fetch(root: Path, now: dt.datetime, env: Mapping[str, str]) -> int:
+    limit = _limit(env)
+    engine = QBittorrent(env.get("AQUEDUC_QBT_URL", ""), env.get("AQUEDUC_QBT_KEY", ""))
+    requests = files.fetch(root, Path(env.get("AQUEDUC_QBT_FOLDER", "")), engine, limit, now)
+    _print(requests)
+    return 1 if any("fault" in q for q in requests.values()) else 0
+
+
+def _ask(root: Path, a: argparse.Namespace, now: dt.datetime) -> int:
+    if not a.file.is_file() or a.file.stat().st_size > torrent.MAX_BYTES:
+        raise feed.SetupError("the .torrent file does not exist, or is too large")
+    _print({"asked": files.ask(root, a.file.read_bytes(), sha256=a.sha256, usage=a.usage, source=a.source,
+                               licence=a.licence, now=now)})
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aqueduc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -33,6 +63,14 @@ def main(argv: list[str] | None = None) -> int:
     rp = sub.add_parser("replay", help="read a former run's raw copies again, without the network; writes nothing")
     rp.add_argument("run", help="the run, such as 20261226T060000Z")
     sub.add_parser("wants", help="what the apps ask for")
+    ap = sub.add_parser("ask", help="ask for the one file of a .torrent file")
+    ap.add_argument("file", type=Path)
+    ap.add_argument("--sha256", required=True, help="the file's, as its publisher gives it")
+    ap.add_argument("--usage", required=True, choices=feed.USAGES, help="who may use it: anyone, or its owner alone")
+    ap.add_argument("--source", required=True, help="where it comes from")
+    ap.add_argument("--licence", required=True)
+    sub.add_parser("fetch", help="one step over the files asked for (exit 1 when one of them has a fault)")
+    sub.add_parser("files", help="the files asked for, and where each one stands")
     a = p.parse_args(argv)
     try:
         root = feed.common_root(os.environ.get(feed.ENV))
@@ -44,6 +82,13 @@ def main(argv: list[str] | None = None) -> int:
             _print(_replay(root, a.run))
             return 0
         now = dt.datetime.now(dt.UTC).replace(microsecond=0)
+        if a.cmd == "files":
+            _print(files.load(root))
+            return 0
+        if a.cmd == "ask":
+            return _ask(root, a, now)
+        if a.cmd == "fetch":
+            return _fetch(root, now, os.environ)
         report = run(root, Live(root, now), now, os.environ)
     except (feed.SetupError, FetchError, ValueError) as e:
         print(f"aqueduc: {e}", file=sys.stderr)

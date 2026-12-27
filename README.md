@@ -62,6 +62,33 @@ got.faults                                # why a reference has no new price; a 
 a record, has another second number (0.3.0). What an app may do with each source is in
 [docs/sources.md](docs/sources.md): **read it before giving the app to someone else.**
 
+## Large files, through an engine
+
+A file is not a price: it is asked for once, comes in its own time, and is kept whole. Aqueduc keeps the requests, the
+checks and the filing; a separate program fetches. Today that is [qBittorrent](https://www.qbittorrent.org) 5.2 or later,
+for a `.torrent` that holds one file. It holds no key of Aqueduc's and needs no access to the common folder.
+
+```sh
+export AQUEDUC_QBT_URL=http://127.0.0.1:8080   # https, or http on a private address
+export AQUEDUC_QBT_KEY=...                     # qBittorrent's API key: it gives every right over it
+export AQUEDUC_QBT_FOLDER=/full/path           # its downloads folder, as Aqueduc sees it; reading it is enough
+export AQUEDUC_FILES_MAX_GB=20                 # no default: nothing is fetched until you choose
+aqueduc ask image.torrent --sha256 <64 figures> --usage open --source https://... --licence "..."
+aqueduc fetch    # one step: hands over, looks, checks, files. It never waits: run it again later
+aqueduc files    # where each one stands
+```
+
+- A request needs the publisher's SHA-256, a source, a licence and a right of use.
+- When the file is complete it is copied, checked and filed under its SHA-256, in `open` or `personal`. One whose
+  SHA-256 differs goes to `quarantine`. Nothing is opened, run or deleted.
+- The limit counts what was handed over, filed and quarantined. A file that does not fit waits. qBittorrent's own copy is
+  counted nowhere: with it, a file takes twice its size.
+- qBittorrent shares back up to a ratio of 1, then stops. What you add to it yourself is left alone.
+- An engine that does not answer is a fault on the request; `aqueduc run` does not depend on it.
+- Run one `fetch` at a time.
+
+Ask only for what you have the right to copy. The others who share a file see your internet address.
+
 ## The files
 
 All in the common folder that `HUB_DATA` names:
@@ -71,6 +98,7 @@ All in the common folder that `HUB_DATA` names:
 | `<app>/shared/wants/marche/cours.json` | the app: public references alone (`euronext:PAR.<ISIN>`, `stooq:AAPL.US`, `binance:BTC/USDT`) |
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
+| `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`) |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |
 
 The feeds are the hub kit's format 1. `etl` is the role: the project's name does not enter the format.

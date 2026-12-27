@@ -1,0 +1,30 @@
+"""What the sources share: a price as a record of the feed, and what a source could not give."""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+from dataclasses import dataclass, field
+
+from ..feed import stamp
+
+
+@dataclass
+class Got:
+    records: list[dict] = field(default_factory=list)
+    faults: dict[str, str] = field(default_factory=dict)  # a reference, or the source's name: why it gave nothing
+    # The references the source did answer for, with nothing to give: asking again soon would say the same.
+    none: set[str] = field(default_factory=set)
+
+
+def price_record(*, ref: str, family: str, source: str, usage: str, price: object, currency: str,
+                 event: dt.datetime, known: dt.datetime) -> dict:
+    """A record, or ValueError: a price is a positive number, and is never known before it happened."""
+    value = float(str(price))
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(f"not a price: {price!r}")
+    if known < event:
+        raise ValueError("dated after it was read")
+    return {"record_id": f"{ref}@{stamp(event)}", "entity_id": ref, "source_family": family, "event_time": stamp(event),
+            "available_time": stamp(known), "source": source, "usage": usage, "ref": ref, "price": value,
+            "currency": currency}
