@@ -87,6 +87,11 @@ aqueduc files    # where each one stands
 - An engine that does not answer is a fault on the request; `aqueduc run` does not depend on it.
 - Run one `fetch` at a time.
 
+To try it on a Linux machine first, `tools/qbittorrent-trial.sh` keeps everything in one folder and takes it away again:
+`check` changes nothing, then `start`, `first` (one Ubuntu image, 4.1 GB), `status`, `stop` and `remove`.
+
+qBittorrent refuses a request whose port is not its own: in a container, give it the same port inside and outside.
+
 Ask only for what you have the right to copy. The others who share a file see your internet address.
 
 ## The files
