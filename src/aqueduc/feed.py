@@ -24,14 +24,14 @@ class SetupError(ValueError):
     """What the person has to set right before a run."""
 
 
-def common_root(raw: str | None) -> Path:
+def common_root(raw: str | None, name: str = ENV) -> Path:
     if not (raw or "").strip():
-        raise SetupError(f"{ENV} is not set: it names the common folder, a full path")
+        raise SetupError(f"{name} is not set: it names the common folder, a full path")
     root = Path(raw.strip())
     if not root.is_absolute():
-        raise SetupError(f"{ENV} must be a full path")
+        raise SetupError(f"{name} must be a full path")
     if not root.is_dir():
-        raise SetupError(f"{ENV} names a folder that does not exist")
+        raise SetupError(f"{name} names a folder that does not exist")
     return root
 
 

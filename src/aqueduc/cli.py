@@ -1,4 +1,6 @@
-"""aqueduc run | lists | replay RUN | wants | ask FILE | fetch | files: one collection for the apps that delegate it."""
+"""aqueduc check FICHE | preview FICHE | run [FICHE] | lists | replay RUN | wants | ask FILE | fetch | files:
+
+one collection for the apps that delegate it."""
 
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import feed, files, lists, torrent
+from . import feed, fiche, files, lists, torrent
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -59,10 +61,28 @@ def _ask(root: Path, a: argparse.Namespace, now: dt.datetime) -> int:
     return 0
 
 
+def _fiche(path: Path, cmd: str, now: dt.datetime) -> int:
+    f = fiche.load(path)
+    if cmd == "check":
+        _print({"fiche": f.name, "usage": f.usage, "good": True})
+        return 0
+    root = fiche.root_of(f, os.environ)
+    if cmd == "preview":
+        _print(fiche.preview(f, root, os.environ))
+        return 0
+    said, good = fiche.run(f, root, lambda at: Live(root, at), now, os.environ)
+    _print(said)
+    return 0 if good else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aqueduc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("run", help="collect once and write the feeds (exit 1 when nothing could be collected)")
+    for name, what in (("check", "say what is wrong in a fiche; asks and writes nothing"),
+                       ("preview", "what a fiche would collect and write; asks and writes nothing")):
+        sub.add_parser(name, help=what).add_argument("fiche", type=Path)
+    np = sub.add_parser("run", help="collect once and write the feeds (exit 1 when nothing could be collected)")
+    np.add_argument("fiche", type=Path, nargs="?", help="what to collect; without it, the prices the apps want")
     lp = sub.add_parser("lists", help="check the whole lists, download what changed (exit 1 when one has a fault)")
     lp.add_argument("topics", nargs="*", metavar="TOPIC", help=f"all when none is named: {', '.join(lists.TOPICS)}")
     rp = sub.add_parser("replay", help="read a former run's raw copies again, without the network; writes nothing")
@@ -78,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("files", help="the files asked for, and where each one stands")
     a = p.parse_args(argv)
     try:
+        if getattr(a, "fiche", None):
+            return _fiche(a.fiche, a.cmd, dt.datetime.now(dt.UTC).replace(microsecond=0))
         root = feed.common_root(os.environ.get(feed.ENV))
         if a.cmd == "wants":
             refs, faults = feed.read_wants(root, TOPIC)
@@ -100,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
             said = lists.run(root, Live(root, now), now, tuple(a.topics) or lists.TOPICS)
             _print(said)
             return 1 if any("fault" in x for x in said["lists"].values()) else 0
+        if holder := fiche.held_by(root):
+            raise feed.SetupError(f"the prices of this folder come from the fiche {holder}: run it instead")
         report = run(root, Live(root, now), now, os.environ)
     except (feed.SetupError, FetchError, ValueError) as e:
         print(f"aqueduc: {e}", file=sys.stderr)

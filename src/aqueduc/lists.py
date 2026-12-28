@@ -22,7 +22,8 @@ SHRINK = 0.7
 TROUBLE = (FetchError, ValueError, KeyError, TypeError, AttributeError)
 
 
-def _state(root: Path) -> dict:
+def known(root: Path) -> dict:
+    """What was kept of each list the last time: its edition, its rows, when it was checked."""
     try:
         raw = json.loads((root / feed.OWNER / "lists.json").read_text(encoding="utf-8"))
         return raw["lists"] if raw["v"] == 1 and isinstance(raw["lists"], dict) else {}
@@ -72,7 +73,7 @@ def _one(source, root: Path, web, now: dt.datetime, entry: dict) -> tuple[list[d
 
 def run(root: Path, web, now: dt.datetime, topics: tuple[str, ...] = TOPICS, sources=ALL) -> dict:
     """The lists of these topics, checked once and written. A list that fails leaves the others as they are."""
-    state, report = _state(root), {}
+    state, report = known(root), {}
     web.refs([s.NAME for s in sources if s.TOPIC in topics])
     for topic in topics:
         rows: dict[str, list[dict]] = {u: [] for u in feed.USAGES}
