@@ -1,7 +1,8 @@
 """The raw copies: every answer of a source as it came, so that a run can be read again without the network.
 
 ``<HUB_DATA>/etl/raw/<run>/``: one file per answer and ``index.json`` (request, time, SHA-256). A request is named
-without its key: the key is added at the last moment and never kept, printed or put in an error.
+without its key: the key is added at the last moment and never kept, printed or put in an error. An answer that names
+persons is cleaned before it is written (``cleaned`` in the index).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from . import __version__
 from .feed import OWNER, instant, stamp, write_json
 
 MAX_BYTES = 64 * 1024 * 1024
+Clean = Callable[[bytes], bytes]
 TIMEOUT = 120  # Euronext prepares its file when asked
 
 
@@ -65,8 +67,13 @@ class Direct:
     def now(self) -> dt.datetime:
         return self._clock().replace(microsecond=0)
 
-    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0) -> tuple[bytes, dt.datetime]:
-        """The answer, and when it was known here. ``secret``: parameters sent and never kept."""
+    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
+            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
+        """The answer, and when it was known here. ``secret``: parameters sent and never kept.
+
+        ``clean`` takes out of an answer what must not be kept, such as the names of persons: only what it gives back
+        leaves this function, or is written.
+        """
         host = urllib.parse.urlsplit(url).hostname or ""
         if pause and host in self._asked:
             self._sleep(pause)
@@ -74,7 +81,7 @@ class Direct:
         body = self._get(url + ("&" + urllib.parse.urlencode(secret) if secret else ""))
         if any(v and v.encode() in body for v in (secret or {}).values()):
             raise FetchError(f"{host}: the answer repeats the key, it is not kept", stop=True)
-        return body, self.now()
+        return clean(body) if clean else body, self.now()
 
 
 class Live(Direct):
@@ -94,14 +101,16 @@ class Live(Direct):
         self._refs = wanted
         return wanted
 
-    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0) -> tuple[bytes, dt.datetime]:
-        body, at = super().get(url, secret, pause)
+    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
+            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
+        body, at = super().get(url, secret, pause, clean)
         self._dir.mkdir(parents=True, exist_ok=True)
         name = f"{len(self._index):04d}.bin"
         path = self._dir / name
         path.touch(mode=0o600)
         path.write_bytes(body)
-        self._index.append({"file": name, "url": url, "at": stamp(at), "sha256": hashlib.sha256(body).hexdigest()})
+        self._index.append({"file": name, "url": url, "at": stamp(at), "sha256": hashlib.sha256(body).hexdigest(),
+                            **({"cleaned": True} if clean else {})})
         write_json(self._dir / "index.json", {"v": 1, "refs": self._refs, "answers": self._index})
         return body, at
 
@@ -122,7 +131,9 @@ class Replay:
         self._refs = index["refs"]
         self._answers = {a["url"]: (folder / Path(a["file"]).name, a) for a in index["answers"]}
 
-    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0) -> tuple[bytes, dt.datetime]:
+    def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
+            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
+        """The copy is already as ``clean`` left it."""
         if url not in self._answers:
             raise FetchError("not in the raw copies of this run")
         path, answer = self._answers[url]

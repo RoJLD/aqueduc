@@ -4,7 +4,7 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Two families: prices, asked for one by one (`marche/cours`), and [whole lists](#whole-lists), today those on waste.
+Two families: prices, asked for one by one (`marche/cours`), and [whole lists](#whole-lists), on waste and on road haulage.
 
 The prices:
 
@@ -42,12 +42,16 @@ An app does not ask for a list line by line: the topic is written whole, the sam
 |---|---|---|---|
 | `dechets/sites` | ADEME, SINOE | the waste services in France: sorting, transit, landfill, incineration... | `open` |
 | `dechets/chantiers` | SDES, Sitadel | building sites to come or under way: demolitions, premises from 1,000 m², housing from 10 homes | `open` |
+| `dechets/entreprises` | Insee, company search | companies that collect, treat, recover or demolish, with their place | `open` |
+| `dechets/installations` | Géorisques | classified installations for waste, with their authorised volumes | `open` |
+| `transport/entreprises` | Ministry of transport | road haulage companies, with their copies of licence | `open` |
 
 ```sh
 aqueduc lists                  # every topic; or name them: aqueduc lists dechets/sites
 ```
 
-- A list is downloaded only when its publisher changed it: run it once a day. The report says `new`, the edition and the rows.
+- A list is downloaded only when its publisher changed it, or once a week when its publisher does not say (the last three
+  topics): run it once a day. The first run of a week takes about ten minutes. The report says `new`, the edition and the rows.
 - A source that fails, or answers with less than 70 % of the rows it had, leaves its last rows for seven days, then none: the
   app collects itself again. The command exits with 1 when a list has a fault.
 - `dechets/chantiers` holds the permits of companies and public bodies alone, granted or begun for less than a year, neither
@@ -55,7 +59,15 @@ aqueduc lists                  # every topic; or name them: aqueduc lists dechet
 - `dechets/sites` keeps the closed services, with their date (`closed`), and the publisher's own `kind`. `position_score` is its
   confidence in the place, from 0 to 1. The app chooses what it shows.
 - The permits have no position: the app finds it from the address and the `commune` (INSEE code).
-- The raw copies take about 75 MB for each month's permits and 8 MB each time the sites change.
+- **Persons are left out before anything is written**, raw copies included: directors, transport managers, sole traders. An
+  installation whose name does not say that it is a company's or a public body's keeps its place and volumes, without its
+  name, SIRET number and address: two in three. `cleaned` marks these copies in the run's index.
+- `no_prospecting` in `dechets/entreprises`: the company refuses that its data serve commercial prospecting. An app that
+  finds customers leaves it out.
+- `community_copies` counts every vehicle; those of 3.5 t or less are in `community_copies_light`.
+- Two permits may bear one number: the second is `...-2`.
+- The raw copies take about 75 MB for each month's permits and 8 MB each time the sites change, and 20 MB a week for the three
+  weekly lists.
 
 ## In another app
 

@@ -26,6 +26,15 @@ COMMON = ("COMM", "DATE_REELLE_AUTORISATION", "DENOM_DEM", "SIREN_DEM", "ADR_NUM
 BUILDING = ("NUM_DAU", "ETAT_DAU", "DATE_REELLE_DOC", "DATE_REELLE_DAACT")
 
 
+def _told_apart(same: list[dict]) -> list[dict]:
+    """Two works may bear one number: the first keeps it, by date then place, the next are ``-2``, ``-3``..."""
+    same.sort(key=lambda r: (r["granted"], r["address"], r["owner"], r["size"] or 0))
+    for i, r in enumerate(same[1:], 2):
+        r["entity_id"] += f"-{i}"
+        r["record_id"] = r["record_id"].replace("@", f"-{i}@")
+    return same
+
+
 @dataclass(frozen=True)
 class Permits:
     NAME: str
@@ -56,15 +65,16 @@ class Permits:
         rows = csv.DictReader(io.StringIO(body.decode("utf-8-sig")), delimiter=";")
         if missing := set(COMMON + self.columns) - set(rows.fieldnames or ()):
             raise FetchError(f"columns missing: {', '.join(sorted(missing))}")
-        found: dict[str, dict] = {}
+        found: dict[str, list[dict]] = {}
         for r in rows:
             try:
                 record = self._record(r, last, known)
             except ValueError:  # a date or a size that is not one: this permit is left out
                 continue
-            if record and self.still(record, now):
-                found[record["entity_id"]] = record
-        return list(found.values())
+            same = found.setdefault(record["entity_id"], []) if record and self.still(record, now) else None
+            if same is not None and record not in same:
+                same.append(record)
+        return [r for same in found.values() for r in _told_apart(same)]
 
     def _record(self, r: dict, last: str, known: dt.datetime) -> dict | None:
         granted, begun = r["DATE_REELLE_AUTORISATION"], r.get("DATE_REELLE_DOC") or None

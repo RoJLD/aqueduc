@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass, field
 
 from ..feed import stamp
+from ..raw import FetchError
 
 
 @dataclass
@@ -46,3 +47,26 @@ def position(lon: object, lat: object) -> dict:
         return {"lon": None, "lat": None}
     good = math.isfinite(x) and math.isfinite(y) and abs(x) <= 180 and abs(y) <= 90 and (x, y) != (0, 0)
     return {"lon": x, "lat": y} if good else {"lon": None, "lat": None}
+
+
+def week(now: dt.datetime) -> str:
+    """The edition of a list whose publisher does not say when it changed: it is read once a week."""
+    year, number, _ = now.isocalendar()
+    return f"{year}-W{number:02d}"
+
+
+def ask(web, url: str, pause: float, clean=None, tries: int = 3) -> tuple[bytes, dt.datetime]:
+    """One page among many: a page that fails is asked again, unless its source said to stop."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return web.get(url, pause=pause, clean=clean)
+        except FetchError as e:
+            if e.stop or not left:
+                raise
+    raise AssertionError("no try")
+
+
+def enough(found: int, total: int) -> None:
+    """A list that moves while its pages are read may lose a few rows, not more."""
+    if found < 0.98 * total:
+        raise FetchError(f"{found} rows read, {total} announced")

@@ -1,12 +1,14 @@
 """The whole lists, on invented answers: no test reaches the network."""
 
 import datetime as dt
+import io
 import json
+import zipfile
 
 import pytest
 
 from aqueduc import cli, lists, raw
-from aqueduc.sources import sitadel
+from aqueduc.sources import ademe, companies, georisques, haulage, sitadel
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
 DAY = dt.timedelta(days=1)
@@ -68,9 +70,13 @@ def live(root, web, now=NOW):
     return raw.Live(root, now, get=web, clock=lambda: now, sleep=lambda s: None)
 
 
-def go(root, web, now=NOW, **over):
+WASTE = (ademe, sitadel.DEMOLITION, sitadel.PREMISES, sitadel.HOUSING)
+
+
+def go(root, web, now=NOW, sources=WASTE):
     web.urls.clear()
-    return lists.run(root, live(root, web, now), now, **over)["lists"]
+    topics = tuple(dict.fromkeys(s.TOPIC for s in sources))
+    return lists.run(root, live(root, web, now), now, topics, sources)["lists"]
 
 
 def rows(root, where, usage="open"):
@@ -130,6 +136,15 @@ def test_a_permit_of_a_person_or_no_longer_of_use_is_left_out(tmp_path, over):
     web = Web(permits=[permit("P1"), permit("P2", **over)])
     go(tmp_path, web)
     assert [k for k in rows(tmp_path, WORKS) if "premises" in k] == ["sitadel-premises:P1"]
+
+
+def test_two_works_of_one_number_are_both_kept_and_a_row_written_twice_is_one(tmp_path):
+    first, second = permit("P1"), permit("P1", ADR_LIBVOIE_TER="OTHER ST", DATE_REELLE_AUTORISATION="2026-07-01")
+    go(tmp_path, Web(permits=[second, first, first]))
+    works = rows(tmp_path, WORKS)
+    assert works["sitadel-housing:P1"]["address"] == "1 MAIN ST"
+    assert works["sitadel-housing:P1-2"]["address"] == "1 OTHER ST"
+    assert works["sitadel-housing:P1-2"]["record_id"] == "sitadel-housing:P1-2@2026-11"
 
 
 def test_a_work_begun_counts_from_that_day_then_ages_out_without_a_new_edition(tmp_path):
@@ -199,3 +214,164 @@ def test_the_command_takes_topics_and_a_run_is_read_again(tmp_path, monkeypatch,
     assert cli.main(["replay", "20261205T060000Z"]) == 0 and "not the answer" in capsys.readouterr().out
     web.down = "ademe"
     assert cli.main(["lists", "dechets/sites"]) == 1
+
+
+# ---- the lists that name persons: these are left out before anything is written
+
+SOMEONE = "Jane Doe"
+
+
+def haul(siret, form="Société par actions simplifiée (SAS)", seat="O", town="Town", copies="3", light="1", **over):
+    return {"SIRET": siret, "Raison_sociale": "HAULIER", "Categorie_juridique": form, "Code_Postal": "99000",
+            "Commune": town, "Siege_O_N": seat, "Gestionnaire_de_transport": SOMEONE,
+            "Nombre_de_copies_LTI_valides": "0", "Nombre_de_copies_LC_valides": copies, haulage.LIGHT: light, **over}
+
+
+def register(*companies_, title="Situation au : 04/12/2026", drop="", name="list.csv"):
+    columns = [title, *(k for k in haul("") if k != drop)]
+    text = "\n".join(",".join(f'"{r.get(c, "")}"' for c in columns) for r in [dict(zip(columns, columns, strict=True)),
+                                                                            *companies_])
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(name, "\ufeff" + text)
+    return out.getvalue()
+
+
+def company(siren, **over):
+    seat = {"siret": f"{siren}00011", "adresse": "1 MAIN ST 99000 TOWN", "code_postal": "99000", "commune": "99001",
+            "libelle_commune": "TOWN", "longitude": "2.5", "latitude": "48.5", "statut_diffusion_etablissement": "O"}
+    return {"siren": siren, "nom_raison_sociale": "RECYCLER", "nature_juridique": "5710",
+            "activite_principale": "38.11Z", "date_creation": "2001-02-03", "nombre_etablissements_ouverts": 2,
+            "opposition_diffusion_commerciale": True,
+            "statut_diffusion": "O", "dirigeants": [{"nom": SOMEONE}], **over,
+            "siege": {**seat, **over.get("siege", {})}}
+
+
+def installation(code, name="SARL SCRAP", **over):
+    return {"codeAIOT": code, "raisonSociale": name, "siret": "00000000000011", "adresse1": "1 MAIN ST",
+            "codePostal": "99000", "codeInsee": "99001", "commune": "TOWN", "longitude": 2.5, "latitude": 48.5,
+            "regime": "Autorisation", "etatActivite": "En exploitation avec titre", "statutSeveso": "Non Seveso",
+            "ied": False, "date_maj": "2026-10-14/11-18-02", "inspections": [{"by": SOMEONE}],
+            "rubriques": [{"numeroRubrique": "2760", "alinea": "2", "regimeAutoriseAlinea": "Autorisation",
+                           "quantiteTotale": "500.000", "unite": "t", "nature": "x"},
+                          {"numeroRubrique": "2718", "alinea": None, "regimeAutoriseAlinea": "Déclaration",
+                           "quantiteTotale": "0.000", "unite": "t"},
+                          {"numeroRubrique": "4801", "quantiteTotale": "9", "unite": "t"}], **over}
+
+
+class Answers:
+    """What each address says, in turn; the last answer is said again."""
+
+    def __init__(self, *said):
+        self.said, self.urls = list(said), []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        said = self.said.pop(0) if len(self.said) > 1 else self.said[0]
+        if isinstance(said, Exception):
+            raise said
+        return said if isinstance(said, bytes) else json.dumps(said).encode()
+
+
+def search(*results, total=None, pages=1):
+    return {"total_results": len(results) if total is None else total, "total_pages": pages, "results": results}
+
+
+def sites(*data, total=None, pages=1):
+    return {"results": len(data) if total is None else total, "total_pages": pages, "data": data}
+
+
+def written(root):
+    return b"".join(p.read_bytes() for p in root.rglob("*") if p.is_file()).decode()
+
+
+HAUL, FIRMS, ICPE = (f"etl/shared/{{}}/{t}.json" for t in (haulage.TOPIC, companies.TOPIC, georisques.TOPIC))
+
+
+def test_the_register_gives_one_record_a_company_and_no_person(tmp_path):
+    said = go(tmp_path, Answers(register(
+        haul("11111111100022", seat="N", town="Elsewhere"), haul("11111111100011", copies="7"),
+        haul("22222222200011", "Artisan", Raison_sociale=SOMEONE), haul("33333333300011", "", Raison_sociale=SOMEONE),
+        haul("44444444400011", "Société créée de fait entre personnes physiques", Raison_sociale=SOMEONE),
+        haul("55555555500011", Nombre_de_copies_LTI_valides="#ERROR"), haul("bad"))), sources=(haulage,))
+    assert said["haulage"] == {"edition": "2026-W49", "rows": 2, "new": True}
+    assert rows(tmp_path, HAUL)["haulage:111111111"] == {
+        "record_id": "haulage:111111111@2026-W49", "entity_id": "haulage:111111111", "source_family": haulage.FAMILY,
+        "event_time": "2026-12-04T00:00:00Z", "available_time": "2026-12-05T06:00:00Z", "source": haulage.SOURCE,
+        "usage": "open", "siren": "111111111", "name": "HAULIER", "postcode": "99000", "town": "Town",
+        "national_copies": 0, "community_copies": 7, "community_copies_light": 1}
+    assert rows(tmp_path, HAUL)["haulage:555555555"]["national_copies"] is None
+    assert SOMEONE not in written(tmp_path) and '"cleaned": true' in written(tmp_path)
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    (b"not a zip", "not the archive"), (register(haul("1"), name="list.txt"), "not the archive"),
+    (register(drop="Commune"), "columns missing: Commune"),
+    (register(haul("11111111100011"), title="List"), "does not say its date")])
+def test_a_register_of_another_shape_is_refused(tmp_path, answer, why):
+    assert why in go(tmp_path, Answers(answer), sources=(haulage,))["haulage"]["fault"]
+
+
+def test_a_list_without_an_edition_is_read_once_a_week(tmp_path):
+    web = Answers(register(haul("11111111100011")))
+    go(tmp_path, web, sources=(haulage,))
+    go(tmp_path, web, NOW + DAY, sources=(haulage,))
+    assert web.urls == []
+    assert go(tmp_path, web, NOW + 2 * DAY, sources=(haulage,))["haulage"]["new"]  # Monday
+
+
+def test_the_companies_come_without_persons_nor_those_who_refused(tmp_path):
+    web = Answers(
+        search(company("111111111"), company("222222222", siege={"adresse": f"CHEZ {SOMEONE} 1 MAIN ST"}), total=6,
+               pages=2),
+        search(company("333333333", nature_juridique="1000", nom_raison_sociale=SOMEONE),
+               company("444444444", statut_diffusion="P", nom_raison_sociale=SOMEONE),
+               company("555555555", siege={"statut_diffusion_etablissement": "P"}, nom_raison_sociale=SOMEONE),
+               company("666666666", nom_raison_sociale=None, nom_complet=SOMEONE), total=6, pages=2),
+        search(company("111111111")), search())
+    go(tmp_path, web, sources=(companies,))
+    assert len(web.urls) == 5 and all("minimal=true" in u for u in web.urls)
+    got = rows(tmp_path, FIRMS)
+    assert set(got) == {"company:111111111", "company:222222222"}
+    first = got["company:111111111"]
+    assert (first["kind"], first["no_prospecting"], first["lon"], first["town"]) == ("collection", True, 2.5, "TOWN")
+    assert got["company:222222222"]["address"] == "1 MAIN ST"
+    assert SOMEONE not in written(tmp_path)
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    (search(company("111111111"), total=50), "1 rows read, 50 announced"),
+    (search(company("111111111"), pages=401), "more companies than the search gives")])
+def test_a_search_that_does_not_give_every_company_is_refused(tmp_path, answer, why):
+    assert why in go(tmp_path, Answers(answer), sources=(companies,))["company"]["fault"]
+
+
+def test_a_page_that_fails_is_asked_again_unless_told_to_stop(tmp_path):
+    web = Answers(raw.FetchError("cut"), raw.FetchError("cut"), sites(installation("1")))
+    assert go(tmp_path, web, sources=(georisques,))["icpe"]["new"] and len(web.urls) == 3
+    for error, asked in ((raw.FetchError("cut"), 3), (raw.FetchError("slow down", stop=True), 1)):
+        web = Answers(error)
+        assert go(tmp_path, web, NOW + 7 * DAY, sources=(georisques,))["icpe"]["fault"] and len(web.urls) == asked
+
+
+def test_an_installation_keeps_its_volumes_and_its_name_only_when_it_is_a_body_s(tmp_path):
+    names = {"1": "SARL SCRAP", "2": SOMEONE, "3": f"Monsieur {SOMEONE} SARL", "4": "CC DU LAC",
+             "5": "Déchèterie du lac", "6": f"{SOMEONE} RECYCLAGE", "7": None}
+    web = Answers(sites(*(installation(c, n) for c, n in names.items()), total=8, pages=2),
+                  sites(installation("8", date_maj=None), total=8, pages=2))
+    go(tmp_path, web, sources=(georisques,))
+    got = rows(tmp_path, ICPE)
+    assert len(web.urls) == 2 and {k[5:] for k, r in got.items() if r["name"]} == {"1", "4", "5", "8"}
+    assert all((r["name"] is None) == (r["siret"] is None) == (r["address"] is None) for r in got.values())
+    assert got["icpe:2"]["headings"] == [
+        {"code": "2760", "line": "2", "regime": "Autorisation", "amount": 500.0, "unit": "t"},
+        {"code": "2718", "line": None, "regime": "Déclaration", "amount": None, "unit": None}]
+    assert got["icpe:2"]["event_time"] == "2026-10-14T00:00:00Z"
+    assert SOMEONE not in written(tmp_path)
+
+
+def test_a_cleaned_run_is_read_again_as_it_was_kept(tmp_path):
+    go(tmp_path, Answers(register(haul("11111111100011"))), sources=(haulage,))
+    again = lists.replay(raw.Replay(tmp_path, "20261205T060000Z"), NOW, ["haulage"])
+    assert again["faults"] == {}
+    assert {r["entity_id"]: r for r in again["records"]["haulage"]} == rows(tmp_path, HAUL)
