@@ -1,0 +1,5 @@
+# Open lists alone: anyone may use them, a company included. Quote each source.
+fiche = 1
+name = "public-lists"
+usage = "company"
+lists = ["dechets/sites", "dechets/chantiers"]

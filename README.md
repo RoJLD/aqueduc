@@ -34,6 +34,33 @@ aqueduc replay 20261205T060000Z    # read a former run again without the network
 `run` prints a report: what was collected, what was kept, and why a reference gave nothing. It exits with 1 when nothing
 at all could be collected, 2 when something has to be set first. Nothing schedules it: run it once a day, after the closes.
 
+## A fiche
+
+A fiche says in one file what to collect, for whose use and where. It is written in TOML, and holds no key.
+
+```toml
+fiche = 1                                # the format
+name = "my-rates"
+usage = "company"                        # or "personal"
+prices = ["ecb:EUR/USD", "ecb:EUR/CHF"]
+lists = ["dechets/sites"]
+apps = false                             # true: also what the apps of the folder ask for
+folder = "/full/path"                    # without it, the one HUB_DATA names
+```
+
+```sh
+aqueduc check my-rates.toml      # everything wrong with it, at once; exits with 2
+aqueduc preview my-rates.toml    # what it would ask for and write; asks nothing, writes nothing
+aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave nothing or a list has a fault
+```
+
+- **`usage`** has no default. With `company`, a source for personal use alone is refused in `prices`, and not asked when an
+  app of the folder wants it. The folder must hold no personal price.
+- A name this version does not know is refused. Not there yet: a schedule, other stores than the folder, sources of your own.
+- One folder takes its prices from one fiche, as the feed is written whole. From then on `aqueduc run` alone refuses there.
+- **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
+  [examples/](examples) has two to start from.
+
 ## Whole lists
 
 An app does not ask for a list line by line: the topic is written whole, the same for every app.
@@ -142,6 +169,7 @@ All in the common folder that `HUB_DATA` names:
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
+| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
 | `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`) |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |

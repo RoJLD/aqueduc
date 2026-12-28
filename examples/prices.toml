@@ -1,0 +1,6 @@
+# The prices the apps of the common folder ask for, for the personal use of the person who runs it.
+fiche = 1
+name = "prices"
+usage = "personal"
+prices = ["ecb:EUR/USD", "binance:BTC/EUR"]
+apps = true
