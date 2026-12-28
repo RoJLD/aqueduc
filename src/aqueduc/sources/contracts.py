@@ -44,7 +44,7 @@ PERSON = re.compile(r"\b(Monsieur|Madame|Mademoiselle|Mme|Mlle|Mr|M\.)\s*[A-ZÉ�
 
 def _kind(code: str, words: str) -> str | None:
     """Demolition, shell, or neither. A contract in lots names its own last: « Building a school, lot 2: roof »."""
-    lots = list(re.finditer(r"\blots?\b|\bL ?\d+\b", words, re.I))
+    lots = [m for m in re.finditer(r"\blots?\b|\bL ?\d+\b", words, re.I) if re.search(r"[^\W\d]{3}", words[m.end():])]
     own = words[lots[-1].start():] if lots else words
     demolish, build = bool(DEMOLISH.search(own)), bool(BUILD.search(own))
     if code.startswith((*DEMOLITION, *SHELL)):
