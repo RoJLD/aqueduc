@@ -136,7 +136,37 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **Limits:** the companies' own figures as filed, not checked by the SEC nor here. US accounting rules alone.
 - **People:** none in what is read. The company's address and telephone, in the same answer, are not kept.
 
+## ADEME, Car Labelling: `open`
+
+- **What:** the cars sold new in France, with their energy, power, consumption and CO2: the
+  [yearly lists](https://www.data.gouv.fr/datasets/53ba4c07a3a729219b7bead3), 2001 to 2015, and
+  [today's list](https://data.ademe.fr/datasets/ademe-car-labelling).
+- **Terms:** Licence Ouverte, as both pages say, read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions:** the source and the date of its last update are quoted (`source`, `event_time`).
+- **Limits:** the list of 2002 is in an archive Python does not open, and is not read. Until 2015 consumption follows the
+  former European cycle, now the world cycle: the two are not compared. The power of a hybrid is its combustion engine's.
+
+## RDW, Dutch register of vehicles: `open`
+
+- **What:** the characteristics registered for vehicles in the Netherlands, from its
+  [open data](https://opendata.rdw.nl/d/m9d7-ebf2) (`opendata.rdw.nl`).
+- **Terms:** « Public Domain », as the dataset itself says, read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions of access:** one request a second at most, as its `robots.txt` asks. The answer is read once a month.
+- **People:** the register has one line a vehicle, with its plate. Aqueduc asks for counts by model alone: no line of one
+  vehicle, no plate, no date of a sale. A rare model may be counted once.
+- **Limits:** typed by hand over decades: a name has several spellings, and a value may be a slip. What fewer than one in twenty
+  give is left out. The mass in running order is worked out by the register from the empty one. The power is not in this
+  dataset: it is worked out from a ratio with two decimals, within 1 kW for a motorcycle, and not given for a car.
+
 ## Not found
+
+For vehicles, on 2026-12-28:
+
+- Wikidata (CC0) answered that too many requests were made, from the shared address this was tried from. Not read, not written.
+- Makers' sites, manuals and sites of technical sheets: not read. Each needs a licence or an agreement first.
+- The European list of new cars' CO2 and the American catalogues (fuel economy, vehicle numbers): not tried yet.
 
 On 2026-12-26:
 

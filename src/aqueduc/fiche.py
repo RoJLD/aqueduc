@@ -6,6 +6,7 @@
     prices = ["ecb:EUR/USD"]
     lists = ["dechets/sites"]
     accounts = ["sec:0000000000"]    # listed companies, by their SEC number
+    vehicles = ["car:ford/mondeo/2007"]
     apps = false                     # true: also what the apps of the folder ask for
     folder = "/full/path"            # without it, the one HUB_DATA names
 
@@ -22,16 +23,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import accounts, feed, lists
+from . import accounts, feed, lists, vehicles
 from . import run as prices
 from .sources import ALL, sec, stooq
 
 VERSION = 1
-HELD = ("prices", "accounts")
+HELD = ("prices", "accounts", "vehicles")
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "apps", "folder")
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "apps", "folder")
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class Fiche:
     apps: bool = False
     accounts: tuple[str, ...] = ()
     folder: str | None = None
+    vehicles: tuple[str, ...] = ()
 
     @property
     def rights(self) -> tuple[str, ...]:
@@ -93,16 +95,20 @@ def parse(text: str) -> Fiche:
     wrong += [why for ref in refs if (why := _wrong_price(ref, usage))]
     companies = _strings(raw, "accounts", wrong)
     wrong += [why for ref in companies if (why := accounts.wrong(ref))]
+    models = _strings(raw, "vehicles", wrong)
+    wrong += [why for ref in models if (why := vehicles.wrong(ref))]
     wrong += [f"lists: no list on {t!r}, there are {', '.join(lists.TOPICS)}" for t in topics if t not in lists.TOPICS]
     if len(refs) > prices.MAX_REFS:
         wrong.append(f"prices: more than {prices.MAX_REFS}")
     if len(companies) > accounts.MAX_REFS:
         wrong.append(f"accounts: more than {accounts.MAX_REFS}")
-    if not wrong and not (refs or topics or companies or apps):
-        wrong.append("nothing to collect: fill in prices, lists, accounts or apps")
+    if len(models) > vehicles.MAX_REFS:
+        wrong.append(f"vehicles: more than {vehicles.MAX_REFS}")
+    if not wrong and not (refs or topics or companies or models or apps):
+        wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, companies, folder)
+    return Fiche(name, usage, refs, topics, apps, companies, folder, models)
 
 
 def load(path: Path) -> Fiche:
@@ -127,7 +133,7 @@ def _holder(root: Path) -> Path:
 
 
 def _held(root: Path) -> dict[str, str]:
-    """What this folder's feeds hold (prices, accounts), and the fiche each comes from.
+    """What this folder's feeds hold (prices, accounts, vehicles), and the fiche each comes from.
 
     A feed is written whole: two fiches would erase each other's.
     """
@@ -152,9 +158,14 @@ def _companies(fiche: Fiche, root: Path) -> list[str]:
     return sorted(set(fiche.accounts) | (set(feed.read_wants(root, accounts.TOPIC)[0]) if fiche.apps else set()))
 
 
+def _models(fiche: Fiche, root: Path) -> list[str]:
+    return sorted(set(fiche.vehicles) | (set(feed.read_wants(root, vehicles.TOPIC)[0]) if fiche.apps else set()))
+
+
 def _asks(fiche: Fiche, root: Path) -> list[str]:
     """Which of the feeds that are written whole this fiche fills."""
-    return [what for what, asks in zip(HELD, (fiche.asks_prices, _companies(fiche, root)), strict=True) if asks]
+    asks = (fiche.asks_prices, _companies(fiche, root), _models(fiche, root))
+    return [what for what, asked in zip(HELD, asks, strict=True) if asked]
 
 
 def _check_folder(fiche: Fiche, root: Path) -> None:
@@ -177,7 +188,7 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     """What a run would ask for and write. Nothing is asked, nothing is written."""
     _check_folder(fiche, root)
     out: dict = {"fiche": fiche.name, "usage": fiche.usage, "folder": str(root), "prices": {}, "lists": {},
-                 "accounts": [], "writes": [], "notes": []}
+                 "accounts": [], "vehicles": [], "writes": [], "notes": []}
     topics = list(fiche.lists)
     if fiche.asks_prices:
         refs = _wanted(fiche, root)
@@ -196,6 +207,9 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
         topics.append(accounts.TOPIC)
         if not env.get(sec.KEY):
             out["notes"].append(f"{sec.KEY} is not set: the SEC will not be asked")
+    if models := _models(fiche, root):
+        out["vehicles"] = models
+        topics.append(vehicles.TOPIC)
     known = lists.known(root)
     for s in (s for s in lists.ALL if s.TOPIC in fiche.lists):
         last = known[s.NAME] if isinstance(known.get(s.NAME), dict) else {}
@@ -222,6 +236,10 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
     if "accounts" in asks:
         said["accounts"] = accounts.run(root, live(now), now, env, extra=fiche.accounts, apps=fiche.apps)
         good = good and not accounts.failed(said["accounts"])
+        now += dt.timedelta(seconds=1)
+    if "vehicles" in asks:
+        said["vehicles"] = vehicles.run(root, live(now), now, extra=fiche.vehicles, apps=fiche.apps)
+        good = good and not vehicles.failed(said["vehicles"])
         now += dt.timedelta(seconds=1)
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
