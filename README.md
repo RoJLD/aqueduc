@@ -108,7 +108,7 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 | ADEME, Car Labelling, one list a year | cars sold new in France, 2001 to 2015 (not 2002) | energy, power, gearbox, consumption, CO2; mass from 2012 |
 | ADEME, Car Labelling, today's list | cars sold new in France now | the same, with displacement and empty mass |
 | RDW, the Dutch register | cars, motorcycles, vans and trucks of any year | masses, displacement, cylinders, wheelbase, size, seats, top speed; a motorcycle's power |
-| FAA, the American civil aviation | some 390 types of aircraft and helicopters, whatever the year | wingspan or rotor, length, height, masses at take-off and landing, approach speed, engines |
+| FAA, the American civil aviation | some 390 types of aircraft, whatever the year; no helicopter | wingspan, length, height, masses at take-off and landing, approach speed, engines |
 
 - A vehicle is named `kind:make/model/year`, or `kind:make/model/year/<power>kW` to keep one engine:
   `car:ford/mondeo/2007/96kW`, `motorcycle:suzuki/sv650s/2003`. Spaces and dashes in the source's name do not count. The
