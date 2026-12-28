@@ -23,7 +23,8 @@ Three rules follow for an app that carries the readers:
 - It shows the record's `source` and `event_time` beside the price, and ships no price: not in its tests, its examples or its
   installer.
 
-Aqueduc's own licence comes on top: noncommercial use only, whatever the source allows ([LICENSE.md](../LICENSE.md)).
+Aqueduc's own licence comes on top: noncommercial use only, whatever the source allows ([LICENSE.md](../LICENSE.md)), save for
+the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 
 ## European Central Bank: `open`
 
