@@ -4,9 +4,9 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Four families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
-[whole lists](#whole-lists), on waste and on road haulage, and [the pages of a site](#the-pages-of-a-site) you have the right to
-read.
+Five families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
+the [characteristics of vehicles](#characteristics-of-vehicles), [whole lists](#whole-lists), on waste and on road haulage, and
+[the pages of a site](#the-pages-of-a-site) you have the right to read.
 
 The prices:
 
@@ -30,6 +30,7 @@ export AQUEDUC_STOOQ_KEY=...                         # optional: without it Stoo
 aqueduc wants     # what the apps ask for
 aqueduc run       # collect the prices once, write the feeds
 aqueduc accounts  # read the accounts of the companies the apps want
+aqueduc vehicles  # read the characteristics of the vehicles the apps want
 aqueduc lists     # check the whole lists, download what changed
 aqueduc replay 20261205T060000Z    # read a former run again without the network; writes nothing
 ```
@@ -48,6 +49,7 @@ usage = "company"                        # or "personal"
 prices = ["ecb:EUR/USD", "ecb:EUR/CHF"]
 lists = ["dechets/sites"]
 accounts = []                            # listed companies, such as "sec:<its CIK, ten figures>"
+vehicles = ["car:ford/mondeo/2007"]      # kind:make/model/year
 apps = false                             # true: also what the apps of the folder ask for
 folder = "/full/path"                    # without it, the one HUB_DATA names
 ```
@@ -61,8 +63,8 @@ aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave n
 - **`usage`** has no default. With `company`, a source for personal use alone is refused in `prices`, and not asked when an
   app of the folder wants it. The folder must hold no personal price.
 - A name this version does not know is refused. Not there yet: a schedule, other stores than the folder, sources of your own.
-- One folder takes its prices from one fiche, and its accounts from one fiche, as each feed is written whole. From then on
-  `aqueduc run` or `aqueduc accounts` alone refuses there.
+- One folder takes its prices from one fiche, its accounts from one, and its vehicles from one, as each feed is written
+  whole. From then on `aqueduc run`, `aqueduc accounts` or `aqueduc vehicles` alone refuses there.
 - **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
   [examples/](examples) has two to start from.
 
@@ -92,6 +94,36 @@ aqueduc accounts                   # the companies the apps want; a fiche names 
   shares of a company with several classes): free cash flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
 - One small request a company tells whether it filed something new; its figures are downloaded only then. A company that
   fails keeps its last records for seven days.
+
+## Characteristics of vehicles
+
+`vehicules/fiches` holds what open sources say of a model of vehicle: `open`, no key, no account.
+
+```sh
+aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehicles
+```
+
+| Source | Which vehicles | What |
+|---|---|---|
+| ADEME, Car Labelling, one list a year | cars sold new in France, 2001 to 2015 (not 2002) | energy, power, gearbox, consumption, CO2; mass from 2012 |
+| ADEME, Car Labelling, today's list | cars sold new in France now | the same, with displacement and empty mass |
+| RDW, the Dutch register | cars, motorcycles, vans and trucks of any year | masses, displacement, cylinders, wheelbase, size, seats, top speed; a motorcycle's power |
+
+- A vehicle is named `kind:make/model/year`, or `kind:make/model/year/<power>kW` to keep one engine:
+  `car:ford/mondeo/2007/96kW`, `motorcycle:suzuki/sv650s/2003`. Spaces and dashes in the source's name do not count. The
+  model is its first words: `mondeo` finds « MONDEO III 5P 2000 TDCi ». 100 vehicles at most.
+- **A sheet describes a model, never somebody's own vehicle.** No number plate is asked for, read or kept.
+- One record a source and a variant, with `licence`, `url`, `make`, `model`, `year`, `variant`, `year_from`, `year_to` and its
+  `values`: `name`, `value`, `unit`, `status` (`published`, or `computed` when it is worked out), and a `note` when its meaning
+  needs one. From a register, `count` is how many vehicles give the value: one alone is weak evidence.
+- **Values that disagree all stay**, within a source and between sources: the app shows them, and chooses. An absent value is
+  left out, never guessed.
+- The masses are kept apart, as they do not mean the same: `mass_dry`, `mass_empty`, `mass_ready`, `mass_running` (with a
+  driver of 75 kg), `mass_most` (the most allowed). So are the cycles of consumption, in `note`.
+- When fewer than five vehicles of the register are of the year, the years around are read too, up to five each way:
+  `year_from` and `year_to` say so.
+- None of these sources gives the torque, the gear ratios, the tyres, the brakes or the tank. Boats, planes, trains and bicycles
+  can be named, and have no source yet: they are in `unknown` in the report.
 
 ## Whole lists
 
@@ -242,10 +274,13 @@ All in the common folder that `HUB_DATA` names:
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
 | `<app>/shared/wants/entreprises/comptes.json` | the app: companies, `sec:<CIK>` |
 | `etl/shared/open/entreprises/comptes.json` | Aqueduc: the companies' accounts |
+| `<app>/shared/wants/vehicules/fiches.json` | the app: vehicles, `kind:make/model/year` |
+| `etl/shared/open/vehicules/fiches.json` | Aqueduc: the vehicles' characteristics |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
-| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, and its accounts |
+| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, its accounts, and its vehicles |
 | `etl/accounts.json` | Aqueduc: each company's last filing and when it was last checked |
+| `etl/vehicles.json` | Aqueduc: each vehicle's edition in each source and when it was last checked |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
 | `etl/sites/<name>.toml` | you: the sites that may be read, and by what right |
 | `etl/shared/<open or personal>/web/<name>.json` | Aqueduc: the pages kept of a site |
