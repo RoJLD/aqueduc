@@ -30,12 +30,11 @@ FACTS = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 FORMS = ("10-K", "10-Q", "10-KT", "10-QT", "20-F", "40-F")
 PAUSE = 0.2  # five requests a second at most; the SEC allows ten
 YEARS = 5
-# A filing is in the figures within minutes. After this long, one that is not there never will be.
-LATE = dt.timedelta(days=2)
 # Each figure and the concepts it is filed under. The first that holds the period is taken, and the record names it.
 FIGURES = {
-    "revenue": ("Revenues", "RevenuesNetOfInterestExpense", "RevenueFromContractWithCustomerExcludingAssessedTax",
-                "SalesRevenueNet"),
+    "revenue": ("Revenues", "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue",
+                "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet"),
     "gross_profit": ("GrossProfit",),
     "operating_income": ("OperatingIncomeLoss",),
     "income_tax": ("IncomeTaxExpenseBenefit",),
@@ -63,12 +62,13 @@ def _is_ours(form: object) -> bool:
 
 def _clean_filings(body: bytes) -> bytes:
     """The last filing with figures: the rest of the answer (address, telephone, other filings) is not kept."""
-    recent = json.loads(body)["filings"]["recent"]
+    raw = json.loads(body)
+    recent = raw["filings"]["recent"]
     rows = zip(recent["filingDate"], recent["accessionNumber"], recent["form"], recent["isXBRL"], strict=True)
     last = max(((day, number) for day, number, form, figures in rows if figures and _is_ours(form)), default=None)
     if last is None:
         raise FetchError("no annual or quarterly report with figures")
-    return json.dumps({"filed": last[0], "filing": last[1]}).encode()
+    return json.dumps({"filed": last[0], "filing": last[1], "listed": bool(raw["tickers"])}).encode()
 
 
 def _clean_facts(body: bytes) -> bytes:
@@ -106,24 +106,31 @@ class Reader:
 
 
 class Company:
-    """One company, read as a list is (lists.py): whole, and only when it filed something new."""
+    """One company, read as a list is (lists.py): whole, and only when it filed something new.
+
+    ``notes``: what the reader of its figures should know. ``whole``: its last report is among them.
+    """
 
     TOPIC, USAGE, SOURCE = TOPIC, USAGE, SOURCE
 
     def __init__(self, ref: str, reader: Reader) -> None:
         self.NAME, self._cik, self._reader = ref, REF.match(ref)[1], reader
+        self.notes: list[str] = []
+        self.whole = True
 
     def edition(self, web, now: dt.datetime) -> str:
         last, _ = self._reader.get(web, FILINGS.format(cik=self._cik), _clean_filings)
+        if not last["listed"]:
+            self.notes.append("no title listed under this number: another company may have taken its place")
         return f"{last['filed']} {last['filing']}"
 
     def collect(self, web, now: dt.datetime, last: str) -> list[dict]:
         raw, known = self._reader.get(web, FACTS.format(cik=self._cik), _clean_facts)
         concepts = raw["concepts"]
         filed, filing = last.split(" ")
-        there = any(f["accn"] == filing for units in concepts.values() for facts in units.values() for f in facts)
-        if not there and now.date() - dt.date.fromisoformat(filed) <= LATE:
-            raise FetchError("the last report is not in the figures yet")
+        self.whole = any(f["accn"] == filing for units in concepts.values() for facts in units.values() for f in facts)
+        if not self.whole:
+            self.notes.append(f"the SEC does not give the figures of the report filed on {filed} (yet)")
         out = []
         for figure, names in FIGURES.items():
             taken: set[tuple] = set()

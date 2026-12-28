@@ -25,7 +25,7 @@ def fact(val, filed="2026-02-10", accn="A-1", form="10-K", **period):
 def filings(*rows):
     """(day, number, form, whether it has figures)"""
     keys = ("filingDate", "accessionNumber", "form", "isXBRL")
-    return {"name": "Pond Inc", "phone": "555-0100",
+    return {"name": "Pond Inc", "tickers": ["POND"], "phone": "555-0100",
             "filings": {"recent": {k: [r[i] for r in rows] for i, k in enumerate(keys)}}}
 
 
@@ -105,8 +105,22 @@ def test_a_report_whose_figures_are_not_there_yet_is_asked_again(tmp_path):
     go(tmp_path, web)
     web.filings = filings(("2026-12-05", "A-2", "10-Q", 1))
     said, got = go(tmp_path, web)
-    assert "not in the figures yet" in said["companies"][POND]["fault"] and len(got) == 1
-    assert go(tmp_path, web, now=NOW + 3 * DAY)[0]["companies"][POND]["new"] is True
+    assert "filed on 2026-12-05" in said["companies"][POND]["notes"][0] and len(got) == 1
+    assert not accounts.failed(said)
+    asked = len(web.asked)
+    web.rules["us-gaap"]["Assets"]["units"]["USD"].append(fact(8, "2026-12-05", "A-2", "10-Q", end="2026-09-30"))
+    said, got = go(tmp_path, web, now=NOW + DAY)
+    assert len(web.asked) == asked + 2 and len(got) == 2 and "notes" not in said["companies"][POND]
+    go(tmp_path, web, now=NOW + 2 * DAY)
+    assert len(web.asked) == asked + 3
+
+
+def test_a_number_without_a_listed_title_is_said(tmp_path):
+    web = Web()
+    web.filings["tickers"] = []
+    for day in range(2):
+        said, got = go(tmp_path, web, now=NOW + day * DAY)
+        assert "another company" in said["companies"][POND]["notes"][0] and len(got) == 1
 
 
 def test_a_company_that_fails_keeps_its_records_a_week_and_leaves_the_others(tmp_path):
