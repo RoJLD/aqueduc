@@ -13,9 +13,9 @@ from pathlib import Path
 from . import __version__, feed
 from .raw import FetchError
 from .run import KEEP
-from .sources import ademe, sitadel
+from .sources import ademe, companies, georisques, haulage, sitadel
 
-ALL = (ademe, sitadel.DEMOLITION, sitadel.PREMISES, sitadel.HOUSING)
+ALL = (ademe, sitadel.DEMOLITION, sitadel.PREMISES, sitadel.HOUSING, companies, georisques, haulage)
 TOPICS = tuple(dict.fromkeys(s.TOPIC for s in ALL))
 # A new edition with fewer rows than this share of the last one is taken for a broken answer.
 SHRINK = 0.7

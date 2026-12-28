@@ -94,6 +94,35 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **People:** the lists name companies and public bodies, not persons. A permit without a company number is left out of the feed.
   The raw copy holds its address, as published, without a name.
 
+## Company search: `open`
+
+- **What:** the companies of four waste trades (NAF 38.11Z, 38.21Z, 38.32Z, 43.11Z), from the State's
+  [company search](https://www.data.gouv.fr/dataservices/api-recherche-dentreprises), 7 requests a second at most.
+- **Terms:** Licence Ouverte 2.0 for the [Sirene register](https://www.data.gouv.fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret)
+  and for the [extract of the same service](https://www.data.gouv.fr/datasets/667ebdd4547ab9bd6e4682d3), read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`).
+- **Doubt:** the search's own page states no licence for its answers.
+- **People:** asked without directors; sole traders and those who refused to be given out are left out. A company that refuses
+  prospecting (Code de commerce, article R.123-320) is marked `no_prospecting`.
+
+## Géorisques: `open`
+
+- **What:** the [classified installations](https://www.georisques.gouv.fr/doc-api) under the headings on waste.
+- **Terms:** Licence Ouverte, says its [legal notice](https://www.georisques.gouv.fr/mentions-legales), read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the record's own).
+  Data marked as a third party's need its owner's leave; none is marked in the columns read.
+- **People:** some installations are run by a person, and nothing says which. A name that does not show a company or a public body
+  is left out with the SIRET number and the address. The place stays.
+
+## Register of road haulage: `open`
+
+- **What:** the [national list](https://www.ecologie.gouv.fr/politiques-publiques/liste-entreprises-inscrites-registre-electronique-national-entreprises)
+  of haulage companies, updated on Mondays and Thursdays.
+- **Terms:** Licence Ouverte 2.0, says the ministry's [legal notice](https://www.ecologie.gouv.fr/mentions-legales), read on
+  2026-12-28. **Doubt:** the file is on another of the State's sites, which states none.
+- **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the file's own).
+- **People:** the transport manager's name is taken out. A legal form that is not known to be a company's is left out.
+
 ## Not found
 
 On 2026-12-26:
