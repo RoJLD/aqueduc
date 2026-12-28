@@ -434,7 +434,8 @@ def test_a_contract_names_its_winner_when_it_is_a_company(tmp_path):
     ("45111100-9", "Works", "demolition"), ("45223220-4", "Works", "shell"), ("45262522-6", "Lot 1", "shell"),
     ("45000000-7", "Lot 2 : gros-œuvre", "shell"), ("45210000-2", "Déconstruction d'une halle", "demolition"),
     ("45110000-1", "DEMOLITION GROS OEUVRE", "shell"), ("45000000-7", "Démolition d'une école, lot 4 : peinture", None),
-    ("45223220-4", "Gros œuvre et second œuvre, lot 10 : ascenseurs", None), ("45262660-5", "Démolition", None),
+    ("45223220-4", "Gros œuvre et second œuvre, lot 10 : ascenseurs", None),
+    ("45223220-4", "School L8 -MENUISERIES BOIS", None), ("45262660-5", "Démolition", None),
     ("45000000-7", "Works", None), ("45310000-3", "Démolition", None), (None, None, None)])
 def test_the_trade_is_read_in_the_code_then_in_the_words_of_the_lot(tmp_path, code, words, kind):
     web = Awards(award(), award("A2", codecpv=code, objet=words), firms=[company("111111111")])
