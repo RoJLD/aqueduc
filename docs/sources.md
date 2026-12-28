@@ -123,6 +123,19 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the file's own).
 - **People:** the transport manager's name is taken out. A legal form that is not known to be a company's is left out.
 
+## SEC, EDGAR: `open`
+
+- **What:** the figures that companies listed in the United States file in their annual and quarterly reports, from the SEC's
+  [data addresses](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`data.sec.gov`).
+- **Terms:** its [notice on reuse](https://www.sec.gov/about/privacy-information) and its
+  [questions for developers](https://www.sec.gov/about/webmaster-frequently-asked-questions), read on 2026-12-28: EDGAR's public
+  filings « are free to access and reuse ».
+- **Allowed:** free reuse, commercial or not. The SEC appreciates being quoted (`source`).
+- **Conditions of access:** ten requests a second at most (five here), and a program that declares itself. The contact is the
+  user's own choice, in `AQUEDUC_SEC_CONTACT`: the SEC is not asked without it. A redirection is not followed with it.
+- **Limits:** the companies' own figures as filed, not checked by the SEC nor here. US accounting rules alone.
+- **People:** none in what is read. The company's address and telephone, in the same answer, are not kept.
+
 ## Not found
 
 On 2026-12-26:

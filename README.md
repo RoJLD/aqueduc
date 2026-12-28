@@ -4,7 +4,8 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Two families: prices, asked for one by one (`marche/cours`), and [whole lists](#whole-lists), on waste and on road haulage.
+Three families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
+and [whole lists](#whole-lists), on waste and on road haulage.
 
 The prices:
 
@@ -27,6 +28,7 @@ export HUB_DATA=/full/path/of/the/common/folder      # PowerShell: $env:HUB_DATA
 export AQUEDUC_STOOQ_KEY=...                         # optional: without it Stooq is not asked
 aqueduc wants     # what the apps ask for
 aqueduc run       # collect the prices once, write the feeds
+aqueduc accounts  # read the accounts of the companies the apps want
 aqueduc lists     # check the whole lists, download what changed
 aqueduc replay 20261205T060000Z    # read a former run again without the network; writes nothing
 ```
@@ -44,6 +46,7 @@ name = "my-rates"
 usage = "company"                        # or "personal"
 prices = ["ecb:EUR/USD", "ecb:EUR/CHF"]
 lists = ["dechets/sites"]
+accounts = []                            # listed companies, such as "sec:<its CIK, ten figures>"
 apps = false                             # true: also what the apps of the folder ask for
 folder = "/full/path"                    # without it, the one HUB_DATA names
 ```
@@ -51,15 +54,43 @@ folder = "/full/path"                    # without it, the one HUB_DATA names
 ```sh
 aqueduc check my-rates.toml      # everything wrong with it, at once; exits with 2
 aqueduc preview my-rates.toml    # what it would ask for and write; asks nothing, writes nothing
-aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave nothing or a list has a fault
+aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave nothing, or a list or a company has a fault
 ```
 
 - **`usage`** has no default. With `company`, a source for personal use alone is refused in `prices`, and not asked when an
   app of the folder wants it. The folder must hold no personal price.
 - A name this version does not know is refused. Not there yet: a schedule, other stores than the folder, sources of your own.
-- One folder takes its prices from one fiche, as the feed is written whole. From then on `aqueduc run` alone refuses there.
+- One folder takes its prices from one fiche, and its accounts from one fiche, as each feed is written whole. From then on
+  `aqueduc run` or `aqueduc accounts` alone refuses there.
 - **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
   [examples/](examples) has two to start from.
+
+## Accounts of listed companies
+
+`entreprises/comptes` holds what companies listed in the United States file with the SEC: `open`, no key, no account.
+
+```sh
+export AQUEDUC_SEC_CONTACT="..."   # what the SEC may reach you by, such as a name and an address of your choice
+aqueduc accounts                   # the companies the apps want; a fiche names its own in accounts
+```
+
+- **The contact is yours to choose.** The SEC asks programs to declare one. It is sent to the SEC alone, with each request,
+  and written nowhere. Without it the SEC is not asked.
+- A company is named by its CIK, the SEC's number, in ten figures with its zeros: `sec:<CIK>`. The
+  [SEC's search](https://www.sec.gov/search-filings/cik-lookup) gives it. 100 companies at most.
+- `figure` is one of: `revenue`, `gross_profit`, `operating_income`, `income_tax`, `net_income`, `eps_diluted`,
+  `dividend_per_share`, `operating_cash_flow`, `capital_expenditure`, `assets`, `liabilities`, `equity`, `cash`, `long_term_debt`,
+  `long_term_debt_current`, `long_term_debt_noncurrent`, `short_term_borrowings`, `shares_outstanding`.
+- One record a figure, a period and a value filed, over the last five years, with its `unit`, `period_start`, `period_end`,
+  `days`, `filed`, `form`, `filing` and the `concept` it was filed under. **`days` tells a quarter from a year or from the nine
+  months since its start**: cash flows are filed since the start of the year alone.
+  Most companies file no fourth quarter: it is the year less the nine months.
+- **A revised value does not replace the former one**: it is another record, with a later `filed`. The last `filed` is today's
+  value; the last one before a date is what was known then. A split of the shares revises `eps_diluted` that way.
+- Nothing is computed or guessed. A figure the company does not file, or files under a name of its own, is missing (so are the
+  shares of a company with several classes): free cash flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
+- One small request a company tells whether it filed something new; its figures are downloaded only then. A company that
+  fails keeps its last records for seven days.
 
 ## Whole lists
 
@@ -167,9 +198,12 @@ All in the common folder that `HUB_DATA` names:
 |---|---|
 | `<app>/shared/wants/marche/cours.json` | the app: public references alone (`euronext:PAR.<ISIN>`, `stooq:AAPL.US`, `binance:BTC/USDT`) |
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
+| `<app>/shared/wants/entreprises/comptes.json` | the app: companies, `sec:<CIK>` |
+| `etl/shared/open/entreprises/comptes.json` | Aqueduc: the companies' accounts |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
-| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices |
+| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, and its accounts |
+| `etl/accounts.json` | Aqueduc: each company's last filing and when it was last checked |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
 | `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`) |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |
@@ -184,7 +218,7 @@ The feeds are the hub kit's format 1. `etl` is the role: the project's name does
 ## What never enters the repository
 
 Keys, settings, wants and data never enter it: they live in the environment and
-in the common folder. A key is sent to its source and written nowhere, errors included; a test checks it. The tests use
+in the common folder. A key, or the contact given to the SEC, is sent to its source and written nowhere, errors included; a test checks it. The tests use
 invented data and no network.
 
 ```sh
