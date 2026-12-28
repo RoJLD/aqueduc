@@ -22,13 +22,17 @@ SHRINK = 0.7
 TROUBLE = (FetchError, ValueError, KeyError, TypeError, AttributeError)
 
 
-def known(root: Path) -> dict:
+def known(root: Path, name: str = "lists") -> dict:
     """What was kept of each list the last time: its edition, its rows, when it was checked."""
     try:
-        raw = json.loads((root / feed.OWNER / "lists.json").read_text(encoding="utf-8"))
+        raw = json.loads((root / feed.OWNER / f"{name}.json").read_text(encoding="utf-8"))
         return raw["lists"] if raw["v"] == 1 and isinstance(raw["lists"], dict) else {}
     except (OSError, ValueError, KeyError, TypeError):
         return {}
+
+
+def remember(root: Path, name: str, state: dict) -> None:
+    feed.write_json(root / feed.OWNER / f"{name}.json", {"v": 1, "lists": state})
 
 
 def _former(root: Path, source, now: dt.datetime) -> list[dict]:
@@ -36,7 +40,8 @@ def _former(root: Path, source, now: dt.datetime) -> list[dict]:
     out = []
     for r in feed.previous(root, source.USAGE, source.TOPIC):
         try:
-            if r["entity_id"].split(":")[0] == source.NAME and r["usage"] == source.USAGE and source.still(r, now):
+            mine = r["entity_id"] == source.NAME or r["entity_id"].startswith(f"{source.NAME}:")
+            if mine and r["usage"] == source.USAGE and source.still(r, now):
                 out.append(r)
         except TROUBLE:
             continue
@@ -50,7 +55,7 @@ def _checked_lately(entry: dict, now: dt.datetime) -> bool:
         return False
 
 
-def _one(source, root: Path, web, now: dt.datetime, entry: dict) -> tuple[list[dict], dict, dict]:
+def one(source, root: Path, web, now: dt.datetime, entry: dict) -> tuple[list[dict], dict, dict]:
     """A list's rows, what is now known of it, and its line of the report."""
     former = _former(root, source, now)
     entry = entry if isinstance(entry, dict) else {}
@@ -78,11 +83,11 @@ def run(root: Path, web, now: dt.datetime, topics: tuple[str, ...] = TOPICS, sou
     for topic in topics:
         rows: dict[str, list[dict]] = {u: [] for u in feed.USAGES}
         for source in (s for s in sources if s.TOPIC == topic):
-            got, state[source.NAME], report[source.NAME] = _one(source, root, web, now, state.get(source.NAME, {}))
+            got, state[source.NAME], report[source.NAME] = one(source, root, web, now, state.get(source.NAME, {}))
             rows[source.USAGE] += got
         for usage in feed.USAGES:
             feed.write_feed(root, usage, topic, rows[usage], now)
-    feed.write_json(root / feed.OWNER / "lists.json", {"v": 1, "lists": state})
+    remember(root, "lists", state)
     return {"run": web.run, "topics": list(topics), "lists": report}
 
 

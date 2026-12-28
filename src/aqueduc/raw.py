@@ -34,15 +34,26 @@ class FetchError(RuntimeError):
         self.stop = stop
 
 
-def http_get(url: str) -> bytes:
-    """One GET, https alone. The error says the host and the status, never the address: it may hold a key."""
+class _Stay(urllib.request.HTTPRedirectHandler):
+    """A redirection is an error: who is behind a contact is told to the host that asked for it, and to no other."""
+
+    def redirect_request(self, *_) -> None:
+        return None
+
+
+def http_get(url: str, contact: str = "") -> bytes:
+    """One GET, https alone. ``contact``: added to the program's name for a host that asks for one.
+
+    The error says the host and the status, never the address: it may hold a key.
+    """
     host = urllib.parse.urlsplit(url).hostname
     if not url.startswith("https://"):
         raise FetchError(f"{host}: not https")
-    agent = {"User-Agent": f"aqueduc/{__version__}"}
+    agent = {"User-Agent": f"aqueduc/{__version__} {contact}".strip()}
+    ask = urllib.request.build_opener(_Stay).open if contact else urllib.request.urlopen
     req = urllib.request.Request(url, headers=agent)  # noqa: S310  https, checked above
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:  # noqa: S310
+        with ask(req, timeout=TIMEOUT) as r:
             body = r.read(MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         raise FetchError(f"{host}: HTTP {e.code}", stop=e.code in (401, 403, 418, 429)) from None
@@ -58,7 +69,7 @@ class Direct:
 
     needs_key = True
 
-    def __init__(self, get: Callable[[str], bytes] = http_get,
+    def __init__(self, get: Callable[..., bytes] = http_get,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self._get, self._clock, self._sleep = get, clock, sleep
@@ -68,8 +79,10 @@ class Direct:
         return self._clock().replace(microsecond=0)
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
+            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
         """The answer, and when it was known here. ``secret``: parameters sent and never kept.
+
+        ``contact``: who runs the program, for a host that asks; sent and never kept either.
 
         ``clean`` takes out of an answer what must not be kept, such as the names of persons: only what it gives back
         leaves this function, or is written.
@@ -78,7 +91,8 @@ class Direct:
         if pause and host in self._asked:
             self._sleep(pause)
         self._asked.add(host)
-        body = self._get(url + ("&" + urllib.parse.urlencode(secret) if secret else ""))
+        full = url + ("&" + urllib.parse.urlencode(secret) if secret else "")
+        body = self._get(full, contact) if contact else self._get(full)
         if any(v and v.encode() in body for v in (secret or {}).values()):
             raise FetchError(f"{host}: the answer repeats the key, it is not kept", stop=True)
         return clean(body) if clean else body, self.now()
@@ -87,7 +101,7 @@ class Direct:
 class Live(Direct):
     """Asks the sources and keeps what they answer."""
 
-    def __init__(self, root: Path, now: dt.datetime, get: Callable[[str], bytes] = http_get,
+    def __init__(self, root: Path, now: dt.datetime, get: Callable[..., bytes] = http_get,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
                  sleep: Callable[[float], None] = time.sleep) -> None:
         super().__init__(get, clock, sleep)
@@ -102,8 +116,8 @@ class Live(Direct):
         return wanted
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
-        body, at = super().get(url, secret, pause, clean)
+            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
+        body, at = super().get(url, secret, pause, clean, contact)
         self._dir.mkdir(parents=True, exist_ok=True)
         name = f"{len(self._index):04d}.bin"
         path = self._dir / name
@@ -132,7 +146,7 @@ class Replay:
         self._answers = {a["url"]: (folder / Path(a["file"]).name, a) for a in index["answers"]}
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None) -> tuple[bytes, dt.datetime]:
+            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
         """The copy is already as ``clean`` left it."""
         if url not in self._answers:
             raise FetchError("not in the raw copies of this run")
