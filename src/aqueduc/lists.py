@@ -13,9 +13,9 @@ from pathlib import Path
 from . import __version__, feed
 from .raw import FetchError
 from .run import KEEP
-from .sources import ademe, companies, georisques, haulage, sitadel
+from .sources import ademe, companies, contracts, georisques, haulage, sitadel
 
-ALL = (ademe, sitadel.DEMOLITION, sitadel.PREMISES, sitadel.HOUSING, companies, georisques, haulage)
+ALL = (ademe, sitadel.DEMOLITION, sitadel.PREMISES, sitadel.HOUSING, companies, haulage, georisques, contracts)
 TOPICS = tuple(dict.fromkeys(s.TOPIC for s in ALL))
 # A new edition with fewer rows than this share of the last one is taken for a broken answer.
 SHRINK = 0.7
@@ -55,6 +55,13 @@ def _checked_lately(entry: dict, now: dt.datetime) -> bool:
         return False
 
 
+def _collect(source, web, now: dt.datetime, last: str, root: Path | None = None) -> list[dict]:
+    """The rows, given the open topics in place that the source looks things up in (``RECALLS``), if any."""
+    if topics := getattr(source, "RECALLS", ()):
+        return source.collect(web, now, last, {t: feed.previous(root, "open", t) for t in topics} if root else {})
+    return source.collect(web, now, last)
+
+
 def one(source, root: Path, web, now: dt.datetime, entry: dict) -> tuple[list[dict], dict, dict]:
     """A list's rows, what is now known of it, and its line of the report."""
     former = _former(root, source, now)
@@ -63,7 +70,7 @@ def one(source, root: Path, web, now: dt.datetime, entry: dict) -> tuple[list[di
         last = source.edition(web, now)
         if former and entry.get("edition") == last and entry.get("by") == __version__:
             return former, {**entry, "checked": feed.stamp(now)}, {"edition": last, "rows": len(former), "new": False}
-        rows = source.collect(web, now, last)
+        rows = _collect(source, web, now, last, root)
         # Another version may have chosen its rows otherwise: its count says nothing.
         least = SHRINK * entry.get("rows", 0) if entry.get("by") == __version__ else 1
         if len(rows) < max(least, 1):
@@ -96,7 +103,7 @@ def replay(web, now: dt.datetime, names: list[str], sources=ALL) -> dict:
     out: dict = {"run": web.run, "faults": {}, "records": {}}
     for source in (s for s in sources if s.NAME in names):
         try:
-            out["records"][source.NAME] = source.collect(web, now, source.edition(web, now))
+            out["records"][source.NAME] = _collect(source, web, now, source.edition(web, now))
         except TROUBLE as e:
             out["faults"][source.NAME] = str(e) if isinstance(e, FetchError) else type(e).__name__
     return out

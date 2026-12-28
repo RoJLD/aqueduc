@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -55,9 +56,12 @@ def http_get(url: str, contact: str = "") -> bytes:
     try:
         with ask(req, timeout=TIMEOUT) as r:
             body = r.read(MAX_BYTES + 1)
+            # Some answer so without being asked.
+            if len(body) <= MAX_BYTES and r.headers.get("Content-Encoding") == "gzip":
+                body = zlib.decompressobj(zlib.MAX_WBITS | 16).decompress(body, MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         raise FetchError(f"{host}: HTTP {e.code}", stop=e.code in (401, 403, 418, 429)) from None
-    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, zlib.error) as e:
         raise FetchError(f"{host}: {type(getattr(e, 'reason', e)).__name__}") from None
     if len(body) > MAX_BYTES:
         raise FetchError(f"{host}: more than {MAX_BYTES} bytes")

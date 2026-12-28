@@ -111,8 +111,23 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **Terms:** Licence Ouverte, says its [legal notice](https://www.georisques.gouv.fr/mentions-legales), read on 2026-12-28.
 - **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the record's own).
   Data marked as a third party's need its owner's leave; none is marked in the columns read.
-- **People:** some installations are run by a person, and nothing says which. A name that does not show a company or a public body
-  is left out with the SIRET number and the address. The place stays.
+- **People:** some installations are run by a person, and nothing says which. A name is kept when it shows a company
+  or a public body, or when its number is a public body's (it begins with 1 or 2). When the number is in the lists of
+  companies below or above, which hold no sole trader, the name written there is given. Otherwise the name, the SIRET number
+  and the address are left out. The place stays.
+
+## Awarded public contracts: `open`
+
+- **What:** the ministry of the economy's [list of awarded contracts](https://data.economie.gouv.fr/explore/dataset/decp-2022-marches-valides/),
+  works alone, and of these demolition and shell works.
+- **Terms:** Licence Ouverte 2.0, as the list's own page says, read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the day of the award).
+- **People:** the list gives a winner by its number alone. The company search (above) says who it is; sole traders and those who
+  refused to be given out are left out of the feed. The raw copy holds their number, without a name. Words that seem to name a
+  person, or hold a phone number or an address of e-mail, are left out.
+- **Not taken:** the [BOAMP](https://www.data.gouv.fr/datasets/boamp) (Licence Ouverte), which announces contracts to come and
+  publishes results. The winners are already in the list above, by their number, and its publisher warns that the notices may
+  hold personal data.
 
 ## Register of road haulage: `open`
 
