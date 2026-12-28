@@ -138,9 +138,11 @@ def test_after_its_last_day_nothing_is_asked_and_the_apps_are_given_nothing(tmp_
     assert web.asked == [] and records(tmp_path) == {}
 
 
-def test_the_examples_are_read():
+def test_the_examples_are_read(tmp_path):
     for path in (pathlib.Path(__file__).parents[1] / "examples/sites").glob("*.toml"):
-        assert site.parse(path.read_text(encoding="utf-8")).name == path.stem
+        text = path.read_text(encoding="utf-8")
+        text = text.replace('"/full/path/of/the/agreement.pdf"', json.dumps(str(tmp_path / "a.pdf")))  # Windows' own
+        assert site.parse(text).name == path.stem
 
 
 # What a site says to programs

@@ -16,6 +16,7 @@ what = "the guide, for one person's own use"
 given_by = "Example Publishing, rights department"
 given_on = 2026-12-01
 until = 2027-12-01               # the last day: after it nothing is asked, and the apps are given nothing
-document = "/full/path/of/the/agreement.pdf"   # the document itself; without it nothing is asked
+# The document itself; without it nothing is asked. On Windows, between single quotes: 'C:\...\agreement.pdf'
+document = "/full/path/of/the/agreement.pdf"
 mining = false                   # true only when the agreement says that it covers text and data mining
 conditions = "no copy passed on"
