@@ -108,10 +108,12 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 | ADEME, Car Labelling, one list a year | cars sold new in France, 2001 to 2015 (not 2002) | energy, power, gearbox, consumption, CO2; mass from 2012 |
 | ADEME, Car Labelling, today's list | cars sold new in France now | the same, with displacement and empty mass |
 | RDW, the Dutch register | cars, motorcycles, vans and trucks of any year | masses, displacement, cylinders, wheelbase, size, seats, top speed; a motorcycle's power |
+| FAA, the American civil aviation | some 390 types of aircraft and helicopters, whatever the year | wingspan or rotor, length, height, masses at take-off and landing, approach speed, engines |
 
 - A vehicle is named `kind:make/model/year`, or `kind:make/model/year/<power>kW` to keep one engine:
   `car:ford/mondeo/2007/96kW`, `motorcycle:suzuki/sv650s/2003`. Spaces and dashes in the source's name do not count. The
-  model is its first words: `mondeo` finds « MONDEO III 5P 2000 TDCi ». 100 vehicles at most.
+  model is its first words: `mondeo` finds « MONDEO III 5P 2000 TDCi ». A plane is named by words of its name or by its code:
+  `plane:cessna/172/1975`, `plane:cessna/c172/1975`. 100 vehicles at most.
 - **A sheet describes a model, never somebody's own vehicle.** No number plate is asked for, read or kept.
 - One record a source and a variant, with `licence`, `url`, `make`, `model`, `year`, `variant`, `year_from`, `year_to` and its
   `values`: `name`, `value`, `unit`, `status` (`published`, or `computed` when it is worked out), and a `note` when its meaning
@@ -119,10 +121,10 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 - **Values that disagree all stay**, within a source and between sources: the app shows them, and chooses. An absent value is
   left out, never guessed.
 - The masses are kept apart, as they do not mean the same: `mass_dry`, `mass_empty`, `mass_ready`, `mass_running` (with a
-  driver of 75 kg), `mass_most` (the most allowed). So are the cycles of consumption, in `note`.
+  driver of 75 kg), `mass_most` (the most allowed), `mass_landing`. So are the cycles of consumption, in `note`.
 - When fewer than five vehicles of the register are of the year, the years around are read too, up to five each way:
   `year_from` and `year_to` say so.
-- None of these sources gives the torque, the gear ratios, the tyres, the brakes or the tank. Boats, planes, trains and bicycles
+- None of these sources gives the torque, the gear ratios, the tyres, the brakes or the tank. Boats, trains and bicycles
   can be named, and have no source yet: they are in `unknown` in the report.
 
 ## Whole lists

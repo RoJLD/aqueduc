@@ -9,8 +9,8 @@ import zipfile
 
 import pytest
 
-from aqueduc import cli, feed, fiche, raw, vehicles, xls
-from aqueduc.sources import carlab, rdw
+from aqueduc import cli, feed, fiche, raw, vehicles, xls, xlsx
+from aqueduc.sources import carlab, faa, rdw
 from aqueduc.sources.sheets import Want, number, sheet, value, want
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
@@ -76,6 +76,28 @@ def book(sheets):
     return head + struct.pack("<128I", *chain) + folder + out
 
 
+def workbook(rows, changed="2026-10-01T00:00:00Z", extra=""):
+    """An Excel workbook: its first line in the shared texts, the others written in place, an empty cell left out."""
+    def cell(y, x, c):
+        at = f"{chr(65 + x // 26 - 1) if x > 25 else ''}{chr(65 + x % 26)}{y + 1}"
+        if not y:
+            return f'<c r="{at}" t="s"><v>{x}</v></c>'
+        return f'<c r="{at}"><v>{c}</v></c>' if isinstance(c, (int, float)) else (
+            f'<c r="{at}" t="inlineStr"><is><t>{c}</t></is></c>')
+
+    ns = xlsx.NS.strip("{}")
+    lines = "".join(f"<row>{''.join(cell(y, x, c) for x, c in enumerate(r) if c != '')}</row>"
+                    for y, r in enumerate(rows))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{ns}">' + "".join(
+            f"<si><r><t>{t[:2]}</t></r><r><t>{t[2:]}</t></r></si>" for t in rows[0]) + "</sst>")
+        z.writestr("xl/worksheets/sheet1.xml",
+                   f'{extra}<worksheet xmlns="{ns}"><sheetData>{lines}</sheetData></worksheet>')
+        z.writestr("docProps/core.xml", f'<a xmlns:d="http://purl.org/dc/terms/"><d:modified>{changed}</d:modified></a>')
+    return out.getvalue()
+
+
 def zipped(body, name="list.csv"):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
@@ -99,6 +121,13 @@ class Web:
                      "Cylindrée": 1498, "Puissance_maximale": 80, "Poids_à_vide": 1300, "Type_de_boite": "AUTOMATIQUE",
                      "Nombre_rapports": 0, "Conso_vitesse_mixte_Min": 4.5, "Conso_vitesse_mixte_Max": 5,
                      "CO2_vitesse_mixte_Min": 100, "CO2_vitesse_mixte_Max": 100, "Masse_OM_Min": 1400}]
+        titles = ["ICAO_Code", "Manufacturer", "Model_FAA", "Physical_Class_Engine", *(c[0] for c in faa.COLUMNS)]
+        self.planes = workbook([titles, *([line.get(t, "") for t in titles] for line in (
+            {"ICAO_Code": "P172", "Manufacturer": "POND WORKS", "Model_FAA": "Pond Teal 172/Cut", "Num_Engines": 1,
+             "Physical_Class_Engine": "Piston", "Wingspan_ft_without_winglets_sharklets": 36.1, "MTOW_lb": 2550,
+             "MALW_lb": "N/A", "Approach_Speed_knot": 62},
+            {"ICAO_Code": "P173", "Manufacturer": "POND WORKS", "Model_FAA": "Pond Teal 1720", "Length_ft": 30},
+            {"ICAO_Code": "L172", "Manufacturer": "LAKE", "Model_FAA": "Lake 172", "Length_ft": 30}))])
         self.down, self.asked = {}, []
 
     def __call__(self, url, contact=""):
@@ -106,6 +135,8 @@ class Web:
         for part, error in self.down.items():
             if part in url:
                 raise error
+        if url == faa.URL:
+            return self.planes
         if url == carlab.SET:
             return json.dumps({"owner": "left out", "resources": [
                 {"title": f"[{y}] list", "url": f"{carlab.FILES}{y}.zip", "last_modified": self.modified}
@@ -228,6 +259,31 @@ def test_the_engines_of_a_car_are_told_apart(tmp_path):
     web.bikes[0] = [bike("HERON", 6, cilinderinhoud="1999"), bike("HERON", 6, cilinderinhoud="1596")]
     _, got = go(tmp_path, web, "car:pond/heron/2003")
     assert [r["variant"] for r in got] == ["HERON 1596 cm3", "HERON 1999 cm3"]
+
+
+@pytest.mark.parametrize("model", ["172", "teal-172", "p172"])
+def test_a_plane_is_found_by_its_name_or_its_code(tmp_path, model):
+    said, (got,) = go(tmp_path, Web(), f"plane:pond/{model}/1975")
+    assert (got["variant"], got["year_from"], got["event_time"]) == ("Pond Teal 172/Cut", None, "2026-10-01T00:00:00Z")
+    assert {v["name"]: v["value"] for v in got["values"]} == {
+        "engine": "piston", "engines": 1, "wingspan": 11, "mass_most": 1157, "approach_speed": 115}
+    assert not vehicles.failed(said)
+
+
+@pytest.mark.parametrize(("book_", "why"), [
+    (b"no", "workbook"), (workbook([["ICAO_Code", "Other"], ["P172", "x"]]), "other names"),
+    (workbook([["ICAO_Code"]], extra="<!DOCTYPE a>"), "workbook"), (zipped(b"x"), "workbook")])
+def test_a_list_of_planes_that_cannot_be_read_is_a_fault(tmp_path, book_, why):
+    web = Web()
+    web.planes = book_
+    said, got = go(tmp_path, web, "plane:pond/172/1975")
+    assert why in said["vehicles"]["plane:pond/172/1975"]["faa"]["fault"] and got == []
+
+
+def test_a_workbook_too_large_is_refused(monkeypatch):
+    monkeypatch.setattr(xlsx, "MAX_BYTES", 10)
+    with pytest.raises(ValueError, match="larger"):
+        xlsx.read(workbook([["a"]]))
 
 
 def test_too_many_lines_are_a_fault(tmp_path, monkeypatch):

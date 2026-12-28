@@ -181,11 +181,26 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 right it is read by, and answers for it. A page that is on the web is not free to copy for that reason: without a licence, an
 agreement or being its author, there is no right, and no file. A commercial use needs a basis that allows it.
 
+## FAA, Aircraft Characteristics Database: `open`
+
+- **What:** the dimensions, masses and approach speed of the types of aircraft that fly in the United States, from its
+  [workbook](https://www.faa.gov/airports/engineering/aircraft_char_database) (`www.faa.gov`).
+- **Terms:** the page states none of its own, read on 2026-12-28. The list is a work of the United States government, which
+  American law leaves without copyright (17 U.S.C. § 105).
+- **Allowed:** free reuse, commercial or not. The source is quoted.
+- **Conditions of access:** its `robots.txt` leaves the page open. One download a run.
+- **Limits:** a type covers all its versions and years, so `year_from` and `year_to` are empty. The figures come from the makers'
+  manuals, and serve to plan airports, not to fly. The column of names taken from another body's list is not read. Feet,
+  pounds and knots are converted.
+
 ## Not found
 
 For vehicles, on 2026-12-28:
 
-- Wikidata (CC0) answered that too many requests were made, from the shared address this was tried from. Not read, not written.
+- Wikidata (CC0) and Wikipedia (CC BY-SA) answered each time that too many requests were made, from the shared address this was
+  tried from. Not read, no reader written. Wikipedia's pages give the torque, tyres, brakes and tank of some models.
+- Boats: public registers count them by size, not by model. The list of models found asks for a key and terms of its own.
+- A free list of motorcycles on GitHub does not say where its figures come from. Not read.
 - Makers' sites, manuals and sites of technical sheets: not read. Each needs a licence or an agreement first.
 - The European list of new cars' CO2 and the American catalogues (fuel economy, vehicle numbers): not tried yet.
 
