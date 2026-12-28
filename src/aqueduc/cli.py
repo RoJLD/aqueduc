@@ -1,4 +1,4 @@
-"""aqueduc run | replay RUN | wants | ask FILE | fetch | files: one collection for the apps that delegate theirs."""
+"""aqueduc run | lists | replay RUN | wants | ask FILE | fetch | files: one collection for the apps that delegate it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import feed, files, torrent
+from . import feed, files, lists, torrent
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -25,6 +25,9 @@ def _replay(root, name: str) -> dict:
     """What a former run gives when it is read again: printed, never written over the feeds in place."""
     web = Replay(root, name)
     now = dt.datetime.strptime(name, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
+    names = [r for r in web.refs([]) if ":" not in r]  # a list is named whole, a price by its reference
+    if names:
+        return lists.replay(web, now, names)
     records, report = collect(root, web, now, {})
     return {**report, "records": records}
 
@@ -60,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aqueduc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("run", help="collect once and write the feeds (exit 1 when nothing could be collected)")
+    lp = sub.add_parser("lists", help="check the whole lists, download what changed (exit 1 when one has a fault)")
+    lp.add_argument("topics", nargs="*", metavar="TOPIC", help=f"all when none is named: {', '.join(lists.TOPICS)}")
     rp = sub.add_parser("replay", help="read a former run's raw copies again, without the network; writes nothing")
     rp.add_argument("run", help="the run, such as 20261226T060000Z")
     sub.add_parser("wants", help="what the apps ask for")
@@ -89,6 +94,12 @@ def main(argv: list[str] | None = None) -> int:
             return _ask(root, a, now)
         if a.cmd == "fetch":
             return _fetch(root, now, os.environ)
+        if a.cmd == "lists":
+            if unknown := set(a.topics) - set(lists.TOPICS):
+                raise feed.SetupError(f"no list on {', '.join(sorted(unknown))}")
+            said = lists.run(root, Live(root, now), now, tuple(a.topics) or lists.TOPICS)
+            _print(said)
+            return 1 if any("fault" in x for x in said["lists"].values()) else 0
         report = run(root, Live(root, now), now, os.environ)
     except (feed.SetupError, FetchError, ValueError) as e:
         print(f"aqueduc: {e}", file=sys.stderr)
