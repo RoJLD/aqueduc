@@ -136,6 +136,12 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **Limits:** the companies' own figures as filed, not checked by the SEC nor here. US accounting rules alone.
 - **People:** none in what is read. The company's address and telephone, in the same answer, are not kept.
 
+## The sites a person lists
+
+`aqueduc site` reads no site of its own accord: this repository names none. Whoever runs it writes the site's file, with the
+right it is read by, and answers for it. A page that is on the web is not free to copy for that reason: without a licence, an
+agreement or being its author, there is no right, and no file. A commercial use needs a basis that allows it.
+
 ## Not found
 
 On 2026-12-26:

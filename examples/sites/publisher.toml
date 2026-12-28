@@ -1,0 +1,22 @@
+# A publisher's written agreement. An invented one: fill it in from the document, never before it is signed.
+site = 1
+name = "publisher"
+start = ["https://docs.example/guide/"]
+follow = ["/guide/"]             # what the agreement covers, nothing beside
+keep = ["html", "pdf"]
+usage = "personal"               # an agreement is given to one person or company
+pause = 10
+max_pages = 40                   # no default with an agreement: its own limits
+max_mb = 200
+
+[basis]
+kind = "agreement"
+source = "Example Publishing"
+what = "the guide, for one person's own use"
+given_by = "Example Publishing, rights department"
+given_on = 2026-12-01
+until = 2027-12-01               # the last day: after it nothing is asked, and the apps are given nothing
+# The document itself; without it nothing is asked. On Windows, between single quotes: 'C:\...\agreement.pdf'
+document = "/full/path/of/the/agreement.pdf"
+mining = false                   # true only when the agreement says that it covers text and data mining
+conditions = "no copy passed on"
