@@ -20,6 +20,7 @@ NEAR = 1.5  # kW: a power is rounded differently from one source to the next
 # Every value a sheet may hold, and its one unit. Characteristics, then what was measured on the road.
 UNITS = {
     "mass_dry": "kg", "mass_empty": "kg", "mass_ready": "kg", "mass_running": "kg", "mass_most": "kg",
+    "mass_landing": "kg", "engine": "", "engines": "", "wingspan": "m", "rotor_diameter": "m", "approach_speed": "km/h",
     "power": "kW", "power_speed": "rpm", "torque": "Nm", "torque_speed": "rpm", "displacement": "cm3", "cylinders": "",
     "energy": "", "gearbox": "", "gears": "", "ratios": "", "primary_ratio": "", "final_ratio": "", "wheelbase": "m",
     "length": "m", "width": "m", "height": "m", "seats": "", "tyre_front": "", "tyre_rear": "", "brake_front": "",

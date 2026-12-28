@@ -12,10 +12,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__, feed, lists
-from .sources import carlab, rdw
+from .sources import carlab, faa, rdw
 from .sources.sheets import KINDS, TOPIC, Reader, Want, want
 
-ALL = (carlab.Yearly, carlab.Today, rdw.Register)
+ALL = (carlab.Yearly, carlab.Today, rdw.Register, faa.Types)
 MAX_REFS = 100
 STATE = "vehicles"
 
