@@ -75,6 +75,24 @@ Aqueduc's own licence comes on top: noncommercial use only, whatever the source 
 - **Conditions kept here:** one person, one key, their own use. The key is never shipped with an app.
 - London is not read: its titles are quoted in pence or in pounds. Paris is not among the markets known here.
 
+## ADEME, SINOE: `open`
+
+- **What:** the [waste services open in France](https://data.ademe.fr/datasets/ser-001-services-ouverts), from its open data portal.
+- **Terms:** Licence Ouverte (Etalab), as the list's own page says, read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions:** the source and the date of the data are quoted: « ADEME, SINOE » and `event_time`.
+- Only the columns named in the code are asked for. The phone numbers are those the service publishes.
+
+## Sitadel: `open`
+
+- **What:** the State's [lists of planning permits](https://www.data.gouv.fr/datasets/liste-des-permis-de-construire-et-autres-autorisations-durbanisme)
+  (SDES): demolitions, premises, housing. A new edition each month.
+- **Terms:** Licence Ouverte (Etalab), as the list's page says, read on 2026-12-28.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions:** the source and the date of the data are quoted: « SDES, Sitadel » and the edition, in `record_id`.
+- **People:** the lists name companies and public bodies, not persons. A permit without a company number is left out of the feed.
+  The raw copy holds its address, as published, without a name.
+
 ## Not found
 
 On 2026-12-26:

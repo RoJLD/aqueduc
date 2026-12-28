@@ -28,3 +28,21 @@ def price_record(*, ref: str, family: str, source: str, usage: str, price: objec
     return {"record_id": f"{ref}@{stamp(event)}", "entity_id": ref, "source_family": family, "event_time": stamp(event),
             "available_time": stamp(known), "source": source, "usage": usage, "ref": ref, "price": value,
             "currency": currency}
+
+
+def instant_of(raw: str) -> dt.datetime:
+    """An instant as a source writes it, to the second; ValueError without a time zone."""
+    at = dt.datetime.fromisoformat(raw)
+    if at.tzinfo is None:
+        raise ValueError("a time without its zone")
+    return at.astimezone(dt.UTC).replace(microsecond=0)
+
+
+def position(lon: object, lat: object) -> dict:
+    """A place on the globe, or none: a wrong one is left out, never guessed."""
+    try:
+        x, y = float(str(lon)), float(str(lat))
+    except ValueError:
+        return {"lon": None, "lat": None}
+    good = math.isfinite(x) and math.isfinite(y) and abs(x) <= 180 and abs(y) <= 90 and (x, y) != (0, 0)
+    return {"lon": x, "lat": y} if good else {"lon": None, "lat": None}

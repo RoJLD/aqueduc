@@ -4,7 +4,9 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Today it collects one topic, `marche/cours` (prices):
+Two families: prices, asked for one by one (`marche/cours`), and [whole lists](#whole-lists), today those on waste.
+
+The prices:
 
 | Source | What | Right of use | Key |
 |---|---|---|---|
@@ -24,12 +26,36 @@ pip install .
 export HUB_DATA=/full/path/of/the/common/folder      # PowerShell: $env:HUB_DATA = '...'
 export AQUEDUC_STOOQ_KEY=...                         # optional: without it Stooq is not asked
 aqueduc wants     # what the apps ask for
-aqueduc run       # collect once, write the feeds
+aqueduc run       # collect the prices once, write the feeds
+aqueduc lists     # check the whole lists, download what changed
 aqueduc replay 20261205T060000Z    # read a former run again without the network; writes nothing
 ```
 
 `run` prints a report: what was collected, what was kept, and why a reference gave nothing. It exits with 1 when nothing
 at all could be collected, 2 when something has to be set first. Nothing schedules it: run it once a day, after the closes.
+
+## Whole lists
+
+An app does not ask for a list line by line: the topic is written whole, the same for every app.
+
+| Topic | Source | What | Right of use |
+|---|---|---|---|
+| `dechets/sites` | ADEME, SINOE | the waste services in France: sorting, transit, landfill, incineration... | `open` |
+| `dechets/chantiers` | SDES, Sitadel | building sites to come or under way: demolitions, premises from 1,000 m², housing from 10 homes | `open` |
+
+```sh
+aqueduc lists                  # every topic; or name them: aqueduc lists dechets/sites
+```
+
+- A list is downloaded only when its publisher changed it: run it once a day. The report says `new`, the edition and the rows.
+- A source that fails, or answers with less than 70 % of the rows it had, leaves its last rows for seven days, then none: the
+  app collects itself again. The command exits with 1 when a list has a fault.
+- `dechets/chantiers` holds the permits of companies and public bodies alone, granted or begun for less than a year, neither
+  cancelled nor finished. `size` is in m² for premises, in homes for housing.
+- `dechets/sites` keeps the closed services, with their date (`closed`), and the publisher's own `kind`. `position_score` is its
+  confidence in the place, from 0 to 1. The app chooses what it shows.
+- The permits have no position: the app finds it from the address and the `commune` (INSEE code).
+- The raw copies take about 75 MB for each month's permits and 8 MB each time the sites change.
 
 ## In another app
 
@@ -103,13 +129,15 @@ All in the common folder that `HUB_DATA` names:
 | `<app>/shared/wants/marche/cours.json` | the app: public references alone (`euronext:PAR.<ISIN>`, `stooq:AAPL.US`, `binance:BTC/USDT`) |
 | `etl/shared/open/marche/cours.json` | Aqueduc: what anyone may use |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
+| `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
+| `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
 | `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`) |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |
 
 The feeds are the hub kit's format 1. `etl` is the role: the project's name does not enter the format.
 
 - A price has the date it is of (`event_time`) and the time it was read (`available_time`). A day still trading is not a close.
-- A source that fails leaves its last prices in the feed for seven days, with their own date.
+- A price source that fails leaves its last prices in the feed for seven days, with their own date.
 - A record of one right of use is refused in the other's file. **A company is given the `open` folder alone.**
 - The raw copies are never deleted by Aqueduc.
 
