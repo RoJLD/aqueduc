@@ -154,4 +154,4 @@ pip install -e ".[dev]" && ruff check . && pytest --cov=aqueduc
 ## Licence
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md): free for any noncommercial purpose. A paid use needs a commercial licence first
-([NOTICE](NOTICE)). It covers the code; the data keep the terms of their sources ([docs/sources.md](docs/sources.md)).
+([NOTICE](NOTICE)); the apps that have one are in [COMMERCIAL-USE.md](COMMERCIAL-USE.md). It covers the code; the data keep the terms of their sources ([docs/sources.md](docs/sources.md)).
