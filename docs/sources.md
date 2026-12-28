@@ -160,6 +160,12 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
   give is left out. The mass in running order is worked out by the register from the empty one. The power is not in this
   dataset: it is worked out from a ratio with two decimals, within 1 kW for a motorcycle, and not given for a car.
 
+## The sites a person lists
+
+`aqueduc site` reads no site of its own accord: this repository names none. Whoever runs it writes the site's file, with the
+right it is read by, and answers for it. A page that is on the web is not free to copy for that reason: without a licence, an
+agreement or being its author, there is no right, and no file. A commercial use needs a basis that allows it.
+
 ## Not found
 
 For vehicles, on 2026-12-28:
