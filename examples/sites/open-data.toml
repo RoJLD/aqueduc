@@ -1,0 +1,28 @@
+# An open licence: pages and tables anyone may reuse. An invented site; copy this file to <HUB_DATA>/etl/sites/open-data.toml.
+site = 1
+name = "open-data"
+start = ["https://data.example/tables/"]
+follow = ["/tables/"]            # a path starts with one of these, or it is not read
+skip = ["/tables/archive/"]
+keep = ["html", "csv"]
+usage = "open"
+pause = 5                        # seconds between two requests; robots.txt may ask for more
+max_pages = 50                   # asked in one run, and kept in all
+# contact = "+https://..."       # said to the site with each request: where to write to you
+
+[basis]
+kind = "open-licence"
+source = "Example Data"          # the name to quote
+what = "the tables of values"
+licence = "CC BY-SA 4.0"
+proof = "https://data.example/licence"   # the page that states it
+read_on = 2026-12-28
+conditions = "quote the source, share under the same licence"
+
+[fields]                         # one value a page
+name = "h1"
+
+[rows]                           # one line for each element that `each` finds
+each = "table.values tr"
+part = "td:nth-child(1)"
+value = "td:nth-child(2)"

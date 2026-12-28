@@ -1,4 +1,4 @@
-"""aqueduc check FICHE | preview FICHE | run [FICHE] | lists | replay RUN | wants | ask FILE | fetch | files:
+"""aqueduc check FICHE | preview FICHE | run [FICHE] | lists | replay RUN | wants | ask FILE | fetch | files | site:
 
 one collection for the apps that delegate it."""
 
@@ -12,7 +12,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import feed, fiche, files, lists, torrent
+from . import crawl, feed, fiche, files, lists, site, torrent
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -75,6 +75,36 @@ def _fiche(path: Path, cmd: str, now: dt.datetime) -> int:
     return 0 if good else 1
 
 
+def _sites(root: Path, now: dt.datetime) -> dict:
+    """Every file of the list: by what right its site is read, until when, or what is wrong with it."""
+    said: dict = {}
+    for name in site.names(root):
+        try:
+            one = site.load(root, name)
+            one.document_sha256()
+            until = one.basis.get("until")
+            said[name] = {"address": one.origin, "basis": one.basis["kind"], "usage": one.usage,
+                          "until": until and until.isoformat(), "may_be_read": not one.over(now.date())}
+        except feed.SetupError as e:
+            said[name] = {"may_be_read": False, "fault": str(e)}
+    return said
+
+
+def _site(root: Path, a: argparse.Namespace, now: dt.datetime) -> int:
+    if a.do == "list":
+        _print(_sites(root, now))
+        return 0
+    if not a.name:
+        raise feed.SetupError("the name of a site of the list is needed: aqueduc site list")
+    one = site.load(root, a.name)
+    if a.do == "preview":
+        _print(crawl.preview(root, one, now))
+        return 0
+    said = crawl.run(root, one, now)
+    _print(said)
+    return 1 if "fault" in said else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aqueduc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -96,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--licence", required=True)
     sub.add_parser("fetch", help="one step over the files asked for (exit 1 when one of them has a fault)")
     sub.add_parser("files", help="the files asked for, and where each one stands")
+    wp = sub.add_parser("site", help="read a site of the list, page by page (exit 1 when it stopped before its end)")
+    wp.add_argument("do", choices=("list", "preview", "run"), help="list and preview ask nothing and write nothing")
+    wp.add_argument("name", nargs="?", help="its file's name in etl/sites, without .toml")
     a = p.parse_args(argv)
     try:
         if getattr(a, "fiche", None):
@@ -112,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "files":
             _print(files.load(root))
             return 0
+        if a.cmd == "site":
+            return _site(root, a, now)
         if a.cmd == "ask":
             return _ask(root, a, now)
         if a.cmd == "fetch":

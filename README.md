@@ -4,7 +4,8 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Two families: prices, asked for one by one (`marche/cours`), and [whole lists](#whole-lists), on waste and on road haulage.
+Three families: prices, asked for one by one (`marche/cours`), [whole lists](#whole-lists), on waste
+and on road haulage, and [the pages of a site](#the-pages-of-a-site) you have the right to read.
 
 The prices:
 
@@ -96,6 +97,47 @@ aqueduc lists                  # every topic; or name them: aqueduc lists dechet
 - The raw copies take about 75 MB for each month's permits and 8 MB each time the sites change, and 20 MB a week for the three
   weekly lists.
 
+## The pages of a site
+
+Aqueduc can read a site page by page and take values out of its pages. **A site is refused unless it has a file** in
+`etl/sites/` of the common folder, and none is there at first. The file says by what right the site is read:
+
+| `basis.kind` | What the file must hold |
+|---|---|
+| `open-licence` | the licence, the page that states it and the day it was read |
+| `own-content` | what of yours it is |
+| `agreement` | who gave it, when, until when, its limits, and the path of the written document: without the document, nothing is asked |
+
+```sh
+aqueduc site list               # the sites, by what right, until when, and what is wrong in a file
+aqueduc site preview my-docs    # what a run would read, at most, and write; asks nothing, writes nothing
+aqueduc site run my-docs        # one reading; exits with 1 when it stopped before its end
+```
+
+[examples/sites/](examples/sites) has two files to start from. These files stay with your private data, never in this repository.
+
+- **What the site says to programs comes first**, at each run: `robots.txt` (RFC 9309), and the reservations on text and data mining
+  ([TDMRep](https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510/), `Content-Signal`, `Content-Usage`, `noai`). When its
+  rules cannot be read, nothing else is asked. Only an agreement that covers mining (`mining = true`) lifts a reservation; nothing lifts
+  `robots.txt`.
+- It says its own name (`aqueduc/<version>`, and your `contact` if you set one). One request at a time, 5 seconds apart, 2 at the least.
+- **A refusal is never gone round**: no account, cookie, form, other address or other name. On a 401, 402, 403, 407, 418, 429, 451, 503 or
+  a challenge, the run ends and the site is left alone for the time it says, a day at least.
+- Only the address and the paths of the file are read, a redirection included. An address with a query is left out unless
+  `queries = true`. A page marked `noindex`, `noarchive` or not free to read is not kept.
+- A page is asked for again after `refresh_days` (7), and downloaded only if it changed. A run that reaches `max_pages` is taken up
+  by the next.
+- `[fields]` and `[rows]` take values out of HTML pages with a small part of CSS: `table.specs tr`, `#main h1`, `a[rel=license]`,
+  `td:nth-child(2)`, and a last `@href` for an attribute. What is not found is `null`, never guessed. A PDF is kept as it is.
+- The feed `web/<name>` has one record a page: `url`, `type`, `sha256`, `size`, `title`, `fields`, `rows`, and the basis
+  (`basis`, `source`, `licence`, `until`, `conditions`). The page itself is `etl/files/<open or personal>/<sha256>`.
+- A page that is gone, or refused since, leaves the feed. After `until`, the next run asks nothing and empties the feed. The kept
+  files are never deleted by Aqueduc: when an agreement asks for it, delete them yourself.
+- `etl/web/<name>/log.jsonl` holds each request, its answer and the basis of the run, with the SHA-256 of the agreement.
+- Pages may name persons: keep only those you have a reason to keep. Run one reading of a site at a time.
+
+A site that needs a script to show its text, or a key, is not read.
+
 ## In another app
 
 The readers work alone: no common folder, no other app, no dependency. An app pins one version, in its `pyproject.toml`:
@@ -171,7 +213,10 @@ All in the common folder that `HUB_DATA` names:
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
 | `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
-| `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`) |
+| `etl/sites/<name>.toml` | you: the sites that may be read, and by what right |
+| `etl/shared/<open or personal>/web/<name>.json` | Aqueduc: the pages kept of a site |
+| `etl/web/<name>/` | Aqueduc: the log of what was asked, and what is known of each page |
+| `etl/files/` | Aqueduc: the requests, their `.torrent` files, and what was filed (`open/`, `personal/`, `quarantine/`), the pages of sites included |
 | `etl/raw/<run>/` | Aqueduc: each answer as it came, its SHA-256, and the references of the run |
 
 The feeds are the hub kit's format 1. `etl` is the role: the project's name does not enter the format.
@@ -180,6 +225,7 @@ The feeds are the hub kit's format 1. `etl` is the role: the project's name does
 - A price source that fails leaves its last prices in the feed for seven days, with their own date.
 - A record of one right of use is refused in the other's file. **A company is given the `open` folder alone.**
 - The raw copies are never deleted by Aqueduc.
+- The pages of a site have no raw copy beside the file kept: `replay` does not read them.
 
 ## What never enters the repository
 

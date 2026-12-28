@@ -123,6 +123,12 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 - **Allowed:** free reuse, commercial or not. **Conditions:** source and date quoted (`source`, `event_time`: the file's own).
 - **People:** the transport manager's name is taken out. A legal form that is not known to be a company's is left out.
 
+## The sites a person lists
+
+`aqueduc site` reads no site of its own accord: this repository names none. Whoever runs it writes the site's file, with the
+right it is read by, and answers for it. A page that is on the web is not free to copy for that reason: without a licence, an
+agreement or being its author, there is no right, and no file. A commercial use needs a basis that allows it.
+
 ## Not found
 
 On 2026-12-26:
