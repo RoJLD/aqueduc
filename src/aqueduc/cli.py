@@ -1,4 +1,5 @@
-"""aqueduc check FICHE | preview FICHE | run [FICHE] | lists | replay RUN | wants | ask FILE | fetch | files | site:
+"""aqueduc check FICHE | preview FICHE | run [FICHE] | lists | accounts | replay RUN | wants | ask FILE | fetch |
+files | site:
 
 one collection for the apps that delegate it."""
 
@@ -12,10 +13,11 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import crawl, feed, fiche, files, lists, site, torrent
+from . import accounts, crawl, feed, fiche, files, lists, site, torrent
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
+from .sources import sec
 
 
 def _print(body: object) -> None:
@@ -27,6 +29,9 @@ def _replay(root, name: str) -> dict:
     """What a former run gives when it is read again: printed, never written over the feeds in place."""
     web = Replay(root, name)
     now = dt.datetime.strptime(name, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC)
+    companies = [r for r in web.refs([]) if sec.REF.match(r)]
+    if companies:
+        return accounts.replay(web, now, companies)
     names = [r for r in web.refs([]) if ":" not in r]  # a list is named whole, a price by its reference
     if names:
         return lists.replay(web, now, names)
@@ -115,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     np.add_argument("fiche", type=Path, nargs="?", help="what to collect; without it, the prices the apps want")
     lp = sub.add_parser("lists", help="check the whole lists, download what changed (exit 1 when one has a fault)")
     lp.add_argument("topics", nargs="*", metavar="TOPIC", help=f"all when none is named: {', '.join(lists.TOPICS)}")
+    sub.add_parser("accounts", help="read the accounts of the companies the apps want (exit 1 when one has a fault)")
     rp = sub.add_parser("replay", help="read a former run's raw copies again, without the network; writes nothing")
     rp.add_argument("run", help="the run, such as 20261226T060000Z")
     sub.add_parser("wants", help="what the apps ask for")
@@ -157,8 +163,13 @@ def main(argv: list[str] | None = None) -> int:
             said = lists.run(root, Live(root, now), now, tuple(a.topics) or lists.TOPICS)
             _print(said)
             return 1 if any("fault" in x for x in said["lists"].values()) else 0
-        if holder := fiche.held_by(root):
-            raise feed.SetupError(f"the prices of this folder come from the fiche {holder}: run it instead")
+        what = "accounts" if a.cmd == "accounts" else "prices"
+        if holder := fiche.held_by(root, what):
+            raise feed.SetupError(f"the {what} of this folder come from the fiche {holder}: run it instead")
+        if a.cmd == "accounts":
+            said = accounts.run(root, Live(root, now), now, os.environ)
+            _print(said)
+            return 1 if accounts.failed(said) else 0
         report = run(root, Live(root, now), now, os.environ)
     except (feed.SetupError, FetchError, ValueError) as e:
         print(f"aqueduc: {e}", file=sys.stderr)

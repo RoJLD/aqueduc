@@ -5,6 +5,7 @@
     usage = "company"                # "personal": for its owner's personal use alone
     prices = ["ecb:EUR/USD"]
     lists = ["dechets/sites"]
+    accounts = ["sec:0000000000"]    # listed companies, by their SEC number
     apps = false                     # true: also what the apps of the folder ask for
     folder = "/full/path"            # without it, the one HUB_DATA names
 
@@ -21,15 +22,16 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import feed, lists
+from . import accounts, feed, lists
 from . import run as prices
-from .sources import ALL, stooq
+from .sources import ALL, sec, stooq
 
 VERSION = 1
+HELD = ("prices", "accounts")
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "apps", "folder")
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "apps", "folder")
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ class Fiche:
     prices: tuple[str, ...] = ()
     lists: tuple[str, ...] = ()
     apps: bool = False
+    accounts: tuple[str, ...] = ()
     folder: str | None = None
 
     @property
@@ -88,14 +91,18 @@ def parse(text: str) -> Fiche:
         wrong.append("folder: a full path")
     refs, topics = _strings(raw, "prices", wrong), _strings(raw, "lists", wrong)
     wrong += [why for ref in refs if (why := _wrong_price(ref, usage))]
+    companies = _strings(raw, "accounts", wrong)
+    wrong += [why for ref in companies if (why := accounts.wrong(ref))]
     wrong += [f"lists: no list on {t!r}, there are {', '.join(lists.TOPICS)}" for t in topics if t not in lists.TOPICS]
     if len(refs) > prices.MAX_REFS:
         wrong.append(f"prices: more than {prices.MAX_REFS}")
-    if not wrong and not refs and not topics and not apps:
-        wrong.append("nothing to collect: fill in prices, lists or apps")
+    if len(companies) > accounts.MAX_REFS:
+        wrong.append(f"accounts: more than {accounts.MAX_REFS}")
+    if not wrong and not (refs or topics or companies or apps):
+        wrong.append("nothing to collect: fill in prices, lists, accounts or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, folder)
+    return Fiche(name, usage, refs, topics, apps, companies, folder)
 
 
 def load(path: Path) -> Fiche:
@@ -119,28 +126,44 @@ def _holder(root: Path) -> Path:
     return root / feed.OWNER / "fiche.json"
 
 
-def held_by(root: Path) -> str | None:
-    """The fiche whose prices this folder's feed holds. The feed is written whole: two would erase each other's."""
+def _held(root: Path) -> dict[str, str]:
+    """What this folder's feeds hold (prices, accounts), and the fiche each comes from.
+
+    A feed is written whole: two fiches would erase each other's.
+    """
     path = _holder(root)
     if not path.exists():
-        return None
+        return {}
     try:
-        name = json.loads(path.read_text(encoding="utf-8"))["prices"]
-        if isinstance(name, str) and NAME.match(name):
-            return name
-    except (OSError, ValueError, KeyError, TypeError):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        held = {what: raw[what] for what in HELD if what in raw}
+        if held and all(NAME.match(name) for name in held.values()):
+            return held
+    except (OSError, ValueError, TypeError):
         pass
     raise feed.SetupError(f"{path} cannot be read: it names the fiche that collects this folder's prices")
 
 
+def held_by(root: Path, what: str = "prices") -> str | None:
+    return _held(root).get(what)
+
+
+def _companies(fiche: Fiche, root: Path) -> list[str]:
+    return sorted(set(fiche.accounts) | (set(feed.read_wants(root, accounts.TOPIC)[0]) if fiche.apps else set()))
+
+
+def _asks(fiche: Fiche, root: Path) -> list[str]:
+    """Which of the feeds that are written whole this fiche fills."""
+    return [what for what, asks in zip(HELD, (fiche.asks_prices, _companies(fiche, root)), strict=True) if asks]
+
+
 def _check_folder(fiche: Fiche, root: Path) -> None:
-    if not fiche.asks_prices:
-        return
-    holder = held_by(root)
-    if holder not in (None, fiche.name):
-        raise feed.SetupError(f"the prices of this folder come from the fiche {holder}: add yours to it, choose "
-                              f"another folder, or delete {_holder(root)} to replace it")
-    if "personal" not in fiche.rights and feed.previous(root, "personal", prices.TOPIC):
+    for what in _asks(fiche, root):
+        holder = held_by(root, what)
+        if holder not in (None, fiche.name):
+            raise feed.SetupError(f"the {what} of this folder come from the fiche {holder}: add yours to it, choose "
+                                  f"another folder, or delete {_holder(root)} to replace it")
+    if fiche.asks_prices and "personal" not in fiche.rights and feed.previous(root, "personal", prices.TOPIC):
         raise feed.SetupError("this folder holds prices for personal use: give the company a folder of its own")
 
 
@@ -154,7 +177,7 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     """What a run would ask for and write. Nothing is asked, nothing is written."""
     _check_folder(fiche, root)
     out: dict = {"fiche": fiche.name, "usage": fiche.usage, "folder": str(root), "prices": {}, "lists": {},
-                 "writes": [], "notes": []}
+                 "accounts": [], "writes": [], "notes": []}
     topics = list(fiche.lists)
     if fiche.asks_prices:
         refs = _wanted(fiche, root)
@@ -168,6 +191,11 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
         if stooq.NAME in out["prices"] and not env.get(stooq.KEY):
             out["notes"].append(f"{stooq.KEY} is not set: Stooq will give nothing")
         topics.insert(0, prices.TOPIC)
+    if companies := _companies(fiche, root):
+        out["accounts"] = companies
+        topics.append(accounts.TOPIC)
+        if not env.get(sec.KEY):
+            out["notes"].append(f"{sec.KEY} is not set: the SEC will not be asked")
     known = lists.known(root)
     for s in (s for s in lists.ALL if s.TOPIC in fiche.lists):
         last = known[s.NAME] if isinstance(known.get(s.NAME), dict) else {}
@@ -184,12 +212,17 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
     _check_folder(fiche, root)
     said: dict = {"fiche": fiche.name}
     good = True
-    if fiche.asks_prices:
-        feed.write_json(_holder(root), {"v": 1, "prices": fiche.name})
+    if asks := _asks(fiche, root):
+        feed.write_json(_holder(root), {"v": 1, **_held(root), **dict.fromkeys(asks, fiche.name)})
+    if "prices" in asks:
         got = prices.run(root, live(now), now, env, extra=fiche.prices, apps=fiche.apps, rights=fiche.rights)
         said["prices"] = got
         good = any(f["collected"] for f in got["feeds"].values())
         now += dt.timedelta(seconds=1)  # the raw copies of each collection have their own folder
+    if "accounts" in asks:
+        said["accounts"] = accounts.run(root, live(now), now, env, extra=fiche.accounts, apps=fiche.apps)
+        good = good and not accounts.failed(said["accounts"])
+        now += dt.timedelta(seconds=1)
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
         good = good and not any("fault" in x for x in said["lists"]["lists"].values())
