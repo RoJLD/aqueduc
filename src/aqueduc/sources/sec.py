@@ -34,7 +34,8 @@ YEARS = 5
 LATE = dt.timedelta(days=2)
 # Each figure and the concepts it is filed under. The first that holds the period is taken, and the record names it.
 FIGURES = {
-    "revenue": ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet"),
+    "revenue": ("Revenues", "RevenuesNetOfInterestExpense", "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "SalesRevenueNet"),
     "gross_profit": ("GrossProfit",),
     "operating_income": ("OperatingIncomeLoss",),
     "income_tax": ("IncomeTaxExpenseBenefit",),

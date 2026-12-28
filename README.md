@@ -84,10 +84,11 @@ aqueduc accounts                   # the companies the apps want; a fiche names 
 - One record a figure, a period and a value filed, over the last five years, with its `unit`, `period_start`, `period_end`,
   `days`, `filed`, `form`, `filing` and the `concept` it was filed under. **`days` tells a quarter from a year or from the nine
   months since its start**: cash flows are filed since the start of the year alone.
+  Most companies file no fourth quarter: it is the year less the nine months.
 - **A revised value does not replace the former one**: it is another record, with a later `filed`. The last `filed` is today's
   value; the last one before a date is what was known then. A split of the shares revises `eps_diluted` that way.
-- Nothing is computed or guessed. A figure the company does not file, or files under a name of its own, is missing: free cash
-  flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
+- Nothing is computed or guessed. A figure the company does not file, or files under a name of its own, is missing (so are the
+  shares of a company with several classes): free cash flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
 - One small request a company tells whether it filed something new; its figures are downloaded only then. A company that
   fails keeps its last records for seven days.
 

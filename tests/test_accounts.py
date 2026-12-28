@@ -77,7 +77,7 @@ def test_a_revised_value_stands_beside_the_former_one(tmp_path):
 def test_the_first_concept_that_holds_a_period_is_taken(tmp_path):
     before = {"start": "2024-01-01", "end": "2024-12-31"}
     _, got = go(tmp_path, Web(
-        Revenues={"USD": [fact(100)]},
+        Revenues={"USD": [fact(100)]}, RevenuesNetOfInterestExpense={"USD": [fact(90)]},
         RevenueFromContractWithCustomerExcludingAssessedTax={"USD": [fact(80), fact(70, **before)]}))
     assert {(r["period_end"], r["value"], r["concept"][:8]) for r in got} == {
         ("2025-12-31", 100, "Revenues"), ("2024-12-31", 70, "RevenueF")}
