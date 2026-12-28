@@ -1,6 +1,7 @@
 """Aqueduc, on invented answers: no test reaches the network."""
 
 import datetime as dt
+import gzip
 import io
 import json
 import os
@@ -235,9 +236,26 @@ def test_a_network_error_never_says_the_key(monkeypatch, error, why, stop):
     assert (str(e.value), e.value.stop, e.value.__cause__) == (why, stop, None)
 
 
+class Answer(io.BytesIO):
+    def __init__(self, body, **headers):
+        super().__init__(body)
+        self.headers = {k.replace("_", "-"): v for k, v in headers.items()}
+
+
+def test_an_answer_compressed_without_being_asked_is_opened(monkeypatch):
+    said = [gzip.compress(b"{}"), b"not compressed", gzip.compress(b"0" * 100)]
+    monkeypatch.setattr(raw.urllib.request, "urlopen", lambda *a, **k: Answer(said.pop(0), Content_Encoding="gzip"))
+    assert raw.http_get("https://x.y/") == b"{}"
+    with pytest.raises(raw.FetchError, match="x.y: error"):
+        raw.http_get("https://x.y/")
+    monkeypatch.setattr(raw, "MAX_BYTES", 50)
+    with pytest.raises(raw.FetchError, match="more than 50"):
+        raw.http_get("https://x.y/")
+
+
 def test_an_answer_too_large_or_not_https_is_refused(monkeypatch):
     monkeypatch.setattr(raw, "MAX_BYTES", 3)
-    monkeypatch.setattr(raw.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"12345"))
+    monkeypatch.setattr(raw.urllib.request, "urlopen", lambda *a, **k: Answer(b"12345"))
     with pytest.raises(raw.FetchError, match="more than 3"):
         raw.http_get("https://x.y/")
     with pytest.raises(raw.FetchError, match="not https"):

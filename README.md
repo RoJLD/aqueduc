@@ -135,14 +135,15 @@ An app does not ask for a list line by line: the topic is written whole, the sam
 | `dechets/chantiers` | SDES, Sitadel | building sites to come or under way: demolitions, premises from 1,000 m², housing from 10 homes | `open` |
 | `dechets/entreprises` | Insee, company search | companies that collect, treat, recover or demolish, with their place | `open` |
 | `dechets/installations` | Géorisques | classified installations for waste, with their authorised volumes | `open` |
+| `dechets/marches` | Ministry of the economy | public contracts awarded for demolition and shell works, with the company that won | `open` |
 | `transport/entreprises` | Ministry of transport | road haulage companies, with their copies of licence | `open` |
 
 ```sh
 aqueduc lists                  # every topic; or name them: aqueduc lists dechets/sites
 ```
 
-- A list is downloaded only when its publisher changed it, or once a week when its publisher does not say (the last three
-  topics): run it once a day. The first run of a week takes about ten minutes. The report says `new`, the edition and the rows.
+- A list is downloaded only when its publisher changed it, or once a week when its publisher does not say
+  (`dechets/entreprises`, `dechets/installations`, `transport/entreprises`): run it once a day. The first run of a week takes about ten minutes. The report says `new`, the edition and the rows.
 - A source that fails, or answers with less than 70 % of the rows it had, leaves its last rows for seven days, then none: the
   app collects itself again. The command exits with 1 when a list has a fault.
 - `dechets/chantiers` holds the permits of companies and public bodies alone, granted or begun for less than a year, neither
@@ -151,9 +152,15 @@ aqueduc lists                  # every topic; or name them: aqueduc lists dechet
   confidence in the place, from 0 to 1. The app chooses what it shows.
 - The permits have no position: the app finds it from the address and the `commune` (INSEE code).
 - **Persons are left out before anything is written**, raw copies included: directors, transport managers, sole traders. An
-  installation whose name does not say that it is a company's or a public body's keeps its place and volumes, without its
-  name, SIRET number and address: two in three. `cleaned` marks these copies in the run's index.
-- `no_prospecting` in `dechets/entreprises`: the company refuses that its data serve commercial prospecting. An app that
+  installation keeps its name when it says that it is a company's or a public body's, when its number is a public body's, or
+  when the lists of companies in place hold it; the others, one in three, keep their place and volumes, without their name,
+  SIRET number and address. `cleaned` marks these copies in the run's index.
+- `dechets/marches` holds the contracts awarded for less than six months and not over, one record a winner. `kind` is
+  `demolition` or `shell`, read in the contract's code, then in the words of its lot. `amount` is the most that may be
+  spent, often over several years, and none when the list gives several. The place is a postcode, a commune or, for two in
+  five, only a `department`. The name comes from the company search, asked once a month for each winner: a first run takes
+  about a quarter of an hour, the next ones a minute. The buyers publish late, by weeks for some.
+- `no_prospecting` in `dechets/entreprises` and `dechets/marches`: the company refuses that its data serve commercial prospecting. An app that
   finds customers leaves it out.
 - `community_copies` counts every vehicle; those of 3.5 t or less are in `community_copies_light`.
 - Two permits may bear one number: the second is `...-2`.

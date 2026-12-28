@@ -8,7 +8,7 @@ import zipfile
 import pytest
 
 from aqueduc import cli, lists, raw
-from aqueduc.sources import ademe, companies, georisques, haulage, sitadel
+from aqueduc.sources import ademe, companies, contracts, georisques, haulage, sitadel
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
 DAY = dt.timedelta(days=1)
@@ -375,3 +375,139 @@ def test_a_cleaned_run_is_read_again_as_it_was_kept(tmp_path):
     again = lists.replay(raw.Replay(tmp_path, "20261205T060000Z"), NOW, ["haulage"])
     assert again["faults"] == {}
     assert {r["entity_id"]: r for r in again["records"]["haulage"]} == rows(tmp_path, HAUL)
+
+
+def award(number="A1", winner="11111111100011", **over):
+    row = dict.fromkeys(contracts.COLUMNS)
+    return {**row, "id": number, "acheteur_id": "20000000000011", "codecpv": "45111100-9", "objet": "Demolition",
+            "montant": 1000.0, "datenotification": "2026-11-01", "dureemois": 6, "lieuexecution_code": "99000",
+            "lieuexecution_typecode": "Code postal", "titulaire_id_1": winner, "titulaire_typeidentifiant_1": "SIRET",
+            "titulaire_id_2": "CDL", "titulaire_typeidentifiant_2": "CDL", **over}
+
+
+class Awards:
+    """The list of contracts, and who the winners are."""
+
+    def __init__(self, *awards, firms=(), modified="2026-12-04T10:00:00.5+00:00"):
+        self.awards, self.firms, self.modified = awards, {f["siren"]: f for f in firms}, modified
+        self.down, self.urls = {}, []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        siren = url.split("q=")[1][:9] if "/search?" in url else ""
+        if siren in self.down:
+            raise self.down[siren]
+        if siren:
+            return json.dumps(search(*([self.firms[siren]] if siren in self.firms else []))).encode()
+        return json.dumps(list(self.awards) if "/exports/" in url else
+                          {"metas": {"default": {"modified": self.modified}}}).encode()
+
+    def looked_up(self):
+        return [u.split("q=")[1][:9] for u in self.urls if "/search?" in u]
+
+
+AWARDS = f"etl/shared/{{}}/{contracts.TOPIC}.json"
+
+
+def test_a_contract_names_its_winner_when_it_is_a_company(tmp_path):
+    web = Awards(award(), award("A2", "22222222200011"), award("A3", "33333333300011"), award("A4", "44444444400011"),
+                 award("A5", "TVA123"),
+                 award("A6", titulaire_id_2="55555555500011", titulaire_typeidentifiant_2="SIRET"),
+                 firms=[company("111111111"), company("222222222", nature_juridique="1000", nom_raison_sociale=SOMEONE),
+                        company("333333333", statut_diffusion="P", nom_raison_sociale=SOMEONE), company("555555555")])
+    assert go(tmp_path, web, sources=(contracts,))["contract"] == {
+        "edition": "2026-12-04T10:00:00Z", "rows": 3, "new": True}
+    got = rows(tmp_path, AWARDS)
+    buyer = "contract:20000000000011"
+    assert set(got) == {f"{buyer}-A1-111111111", f"{buyer}-A6-111111111", f"{buyer}-A6-555555555"}
+    assert got[f"{buyer}-A1-111111111"] == {
+        "record_id": f"{buyer}-A1-111111111@2026-12-04T10:00:00Z", "entity_id": f"{buyer}-A1-111111111",
+        "source_family": "waste.contract", "event_time": "2026-11-01T00:00:00Z",
+        "available_time": "2026-12-05T06:00:00Z", "source": contracts.SOURCE, "usage": "open", "kind": "demolition",
+        "title": "Demolition", "siren": "111111111", "buyer": "20000000000011", "notified": "2026-11-01", "months": 6,
+        "amount": 1000.0, "postcode": "99000", "commune": None, "department": None, "name": "RECYCLER",
+        "no_prospecting": True, "company_read": "2026-12-05T06:00:00Z"}
+    assert SOMEONE not in written(tmp_path)
+
+
+@pytest.mark.parametrize(("code", "words", "kind"), [
+    ("45111100-9", "Works", "demolition"), ("45223220-4", "Works", "shell"), ("45262522-6", "Lot 1", "shell"),
+    ("45000000-7", "Lot 2 : gros-œuvre", "shell"), ("45210000-2", "Déconstruction d'une halle", "demolition"),
+    ("45110000-1", "DEMOLITION GROS OEUVRE", "shell"), ("45000000-7", "Démolition d'une école, lot 4 : peinture", None),
+    ("45223220-4", "Gros œuvre et second œuvre, lot 10 : ascenseurs", None), ("45262660-5", "Démolition", None),
+    ("45000000-7", "Works", None), ("45310000-3", "Démolition", None), (None, None, None)])
+def test_the_trade_is_read_in_the_code_then_in_the_words_of_the_lot(tmp_path, code, words, kind):
+    web = Awards(award(), award("A2", codecpv=code, objet=words), firms=[company("111111111")])
+    go(tmp_path, web, sources=(contracts,))
+    assert rows(tmp_path, AWARDS).get("contract:20000000000011-A2-111111111", {}).get("kind") == kind
+
+
+def test_a_contract_too_old_over_or_misdated_is_left_out_and_ages_out(tmp_path):
+    web = Awards(award(), award("A2", datenotification="2026-06-01"), award("A3", dureemois=1),
+                 award("A4", dureemois=0), award("A5", datenotification="2027-01-01"),
+                 award("A6", datenotification="soon"),
+                 firms=[company("111111111")])
+    go(tmp_path, web, sources=(contracts,))
+    assert {k.split("-")[1] for k in rows(tmp_path, AWARDS)} == {"A1", "A4"}
+    go(tmp_path, web, NOW + 160 * DAY, sources=(contracts,))
+    assert rows(tmp_path, AWARDS) == {}
+
+
+def test_a_contract_written_twice_is_one_and_two_of_one_number_are_told_apart(tmp_path):
+    web = Awards(award(), award(montant=2000.0), award(objet="Demolition, lot 2"), firms=[company("111111111")])
+    go(tmp_path, web, sources=(contracts,))
+    got = {k.removeprefix("contract:20000000000011-A1-"): r for k, r in rows(tmp_path, AWARDS).items()}
+    assert {k: (r["title"], r["amount"]) for k, r in got.items()} == {
+        "111111111": ("Demolition", None), "111111111-2": ("Demolition, lot 2", 1000.0)}
+
+
+@pytest.mark.parametrize(("kind", "code", "place"), [
+    ("Code postal", "99000", ("99000", None, None)), ("Code commune", "2A001", (None, "2A001", None)),
+    ("Code département", "99", (None, None, "99")), ("Code postal", "9900", (None, None, None)),
+    ("Code pays", "FR", (None, None, None)), (None, None, (None, None, None))])
+def test_the_place_is_kept_as_precisely_as_it_is_written(tmp_path, kind, code, place):
+    go(tmp_path, Awards(award(lieuexecution_typecode=kind, lieuexecution_code=code), firms=[company("111111111")]),
+       sources=(contracts,))
+    r, = rows(tmp_path, AWARDS).values()
+    assert (r["postcode"], r["commune"], r["department"]) == place
+
+
+def test_words_that_name_a_person_are_not_kept(tmp_path):
+    web = Awards(award(objet=f"Démolition chez Mme {SOMEONE}"), firms=[company("111111111")])
+    go(tmp_path, web, sources=(contracts,))
+    assert [r["title"] for r in rows(tmp_path, AWARDS).values()] == [None] and SOMEONE not in written(tmp_path)
+
+
+def test_a_winner_is_asked_for_once_a_month_and_the_run_is_read_again(tmp_path):
+    web = Awards(award(), award("A2", "22222222200011"), firms=[company("111111111"), company("222222222")])
+    go(tmp_path, web, sources=(contracts,))
+    assert web.looked_up() == ["111111111", "222222222"]
+    web.awards, web.modified = (*web.awards, award("A3", "33333333300011")), "2026-12-05T10:00:00Z"
+    web.firms["333333333"] = company("333333333")
+    go(tmp_path, web, NOW + DAY, sources=(contracts,))
+    assert web.looked_up() == ["333333333"] and len(rows(tmp_path, AWARDS)) == 3
+    again = lists.replay(raw.Replay(tmp_path, "20261206T060000Z"), NOW + DAY, ["contract"])
+    assert again["faults"] == {}
+    assert {r["entity_id"]: r for r in again["records"]["contract"]} == rows(tmp_path, AWARDS)
+    web.modified = "2027-01-04T10:00:00Z"
+    go(tmp_path, web, NOW + 30 * DAY, sources=(contracts,))
+    assert web.looked_up() == ["111111111", "222222222"]
+
+
+@pytest.mark.parametrize("error", [raw.FetchError("down"), raw.FetchError("slow down", stop=True)])
+def test_a_search_that_does_not_answer_refuses_the_list(tmp_path, error):
+    web = Awards(award(), award("A2", "22222222200011"), firms=[company("111111111")])
+    web.down["222222222"] = error
+    assert go(tmp_path, web, sources=(contracts,))["contract"]["fault"]
+
+
+def test_an_installation_takes_the_name_of_a_known_company_or_public_body(tmp_path):
+    go(tmp_path, Answers(search(company("333333333")), search()), sources=(companies,))
+    go(tmp_path, Answers(register(haul("44444444400011"))), sources=(haulage,))
+    numbers = {"1": "20000000000011", "2": "33333333300022", "3": "44444444400022", "4": "55555555500011",
+               "5": None}
+    go(tmp_path, Answers(sites(*(installation(c, f"{SOMEONE} yard", siret=s) for c, s in numbers.items()),
+                               installation("6", f"Madame {SOMEONE}", siret="10000000000011"))), sources=(georisques,))
+    got = {k[5:]: (r["name"], r["siret"]) for k, r in rows(tmp_path, ICPE).items()}
+    assert got == {"1": (f"{SOMEONE} yard", numbers["1"]), "2": ("RECYCLER", numbers["2"]),
+                   "3": ("HAULIER", numbers["3"]), "4": (None, None), "5": (None, None), "6": (None, None)}

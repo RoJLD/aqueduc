@@ -1,8 +1,9 @@
 """Géorisques, the classified installations that handle waste: anyone may reuse it (docs/sources.md).
 
-Some are run by a person, and nothing in the answer says which. A name is kept only when it says itself that it is a
-company's or a public body's; otherwise the name, the SIRET number and the address are left out before anything is
-written, and the site stays with its place and its authorised volumes.
+Some are run by a person, and nothing in the answer says which. A name is kept when it says itself that it is a
+company's or a public body's, or when its number is a public body's. A number found in the lists of companies gives
+the name written there. Otherwise the name, the SIRET number and the address are left out before anything is written,
+and the site stays with its place and its authorised volumes.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from functools import partial
 
 from ..feed import stamp
 from .base import ask, enough, instant_of, position, week
@@ -19,6 +21,7 @@ TOPIC = "dechets/installations"
 USAGE = "open"
 SOURCE = "Géorisques, installations classées"
 FAMILY = "waste.installation"
+RECALLS = ("dechets/entreprises", "transport/entreprises")  # lists of companies, without sole traders
 # The headings of the French nomenclature on waste, and those of the European directive on emissions.
 HEADINGS = ("2710,2711,2712,2713,2714,2715,2716,2717,2718,2719,2720,2730,2731,2740,2750,2751,2752,2760,2770,2771,2780,"
             "2781,2782,2790,2791,2792,2793,2794,2795,2797,2798,3510,3520,3531,3532,3540,3550,3560")
@@ -40,11 +43,19 @@ def is_body(name: str) -> bool:
     return bool(BODY.search(name)) and not PERSON.search(name)
 
 
-def _clean(body: bytes) -> bytes:
+def _name(name: str, siret: str, companies: dict[str, str]) -> str | None:
+    """The name to give out, or none. The numbers of public bodies begin with 1 or 2."""
+    if is_body(name) or (siret[:1] in ("1", "2") and name and not PERSON.search(name)):
+        return name
+    return companies.get(siret[:9])
+
+
+def _clean(body: bytes, companies: dict[str, str]) -> bytes:
     page, kept = json.loads(body), []
     for r in page["data"]:
         site = {k: r.get(k) for k in KEPT}
-        if not is_body(site["raisonSociale"] or ""):
+        site["raisonSociale"] = _name(site["raisonSociale"] or "", str(site["siret"] or ""), companies)
+        if not site["raisonSociale"]:
             site.update(raisonSociale=None, siret=None, adresse1=None)
         site["rubriques"] = [{k: h.get(k) for k in HEADING} for h in r.get("rubriques") or []
                              if str(h.get("numeroRubrique")) in HEADINGS.split(",")]
@@ -57,11 +68,12 @@ def edition(web, now: dt.datetime) -> str:
     return week(now)
 
 
-def collect(web, now: dt.datetime, last: str) -> list[dict]:
+def collect(web, now: dt.datetime, last: str, recalled: dict[str, list[dict]]) -> list[dict]:
+    clean = partial(_clean, companies={r["siren"]: r["name"] for t in RECALLS for r in recalled.get(t, [])})
     found: dict[str, dict] = {}
     number, pages = 1, 1
     while number <= min(pages, MAX_PAGES):
-        body, known = ask(web, URL.format(page=number), 0.25, _clean)
+        body, known = ask(web, URL.format(page=number), 0.25, clean)
         page = json.loads(body)
         pages = page["total_pages"]
         for r in page["data"]:
