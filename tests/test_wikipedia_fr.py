@@ -74,6 +74,12 @@ def test_which_page_is_on_the_model(tmp_path, ref, title, found):
     assert len(go(tmp_path, page(title), ref=f"motorcycle:pond/{ref}")[1]) == found
 
 
+@pytest.mark.parametrize(("ref", "words"), [("wren125s", "wren+125+s"), ("wren-125", "wren+125"), ("wren", "wren")])
+def test_letters_and_figures_are_searched_apart(tmp_path, ref, words):
+    _, _, (url,), _ = go(tmp_path, ref=f"motorcycle:pond/{ref}/2003")
+    assert f"gsrsearch=pond+{words}&" in url
+
+
 @pytest.mark.parametrize("made", ["depuis 1998", "1998 à 2004", "1998-2004"])
 def test_the_years_are_written_in_several_ways(tmp_path, made):
     assert len(go(tmp_path, page(text=BOX.replace("1998 - 2004", made)))[1]) == 1
