@@ -11,6 +11,7 @@ import datetime as dt
 import hashlib
 import http.client
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -24,6 +25,8 @@ from .feed import OWNER, instant, stamp, write_json
 
 MAX_BYTES = 64 * 1024 * 1024
 Clean = Callable[[bytes], bytes]
+RUN = re.compile(r"\d{8}T\d{6}Z")
+COPY = re.compile(r"\d{4,}\.bin")
 TIMEOUT = 120  # Euronext prepares its file when asked
 
 
@@ -131,6 +134,31 @@ class Live(Direct):
                             **({"cleaned": True} if clean else {})})
         write_json(self._dir / "index.json", {"v": 1, "refs": self._refs, "answers": self._index})
         return body, at
+
+
+def _delete(folder: Path) -> None:
+    files = list(folder.iterdir())
+    if any(f.name != "index.json" and not COPY.fullmatch(f.name) for f in files):
+        raise OSError("a file that is not a raw copy")
+    for f in sorted(files, key=lambda f: f.name == "index.json"):  # the index last: what is left can still be told
+        f.unlink()
+    folder.rmdir()
+
+
+def prune(root: Path, days: int, now: dt.datetime) -> dict:
+    """Deletes the runs older than ``days``. A folder that holds anything else, or is a link, is left alone."""
+    raw, before = root / OWNER / "raw", now - dt.timedelta(days=days)
+    deleted, left = 0, 0
+    for folder in sorted(raw.iterdir()) if raw.is_dir() else ():
+        if not RUN.fullmatch(folder.name) or folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+            continue
+        try:
+            if dt.datetime.strptime(folder.name, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.UTC) < before:
+                _delete(folder)
+                deleted += 1
+        except (OSError, ValueError):
+            left += 1
+    return {"deleted": deleted, **({"fault": f"{left} old runs could not be deleted"} if left else {})}
 
 
 class Replay:

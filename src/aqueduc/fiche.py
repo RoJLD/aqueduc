@@ -8,6 +8,7 @@
     accounts = ["sec:0000000000"]    # listed companies, by their SEC number
     vehicles = ["car:ford/mondeo/2007"]
     apps = false                     # true: also what the apps of the folder ask for
+    keep_raw_days = 30               # without it, every raw copy is kept
     folder = "/full/path"            # without it, the one HUB_DATA names
 
 It never holds a key. A name this version does not know is refused: a setting that does nothing would mislead.
@@ -25,6 +26,7 @@ from pathlib import Path
 
 from . import accounts, feed, lists, vehicles
 from . import run as prices
+from .raw import prune
 from .sources import ALL, sec, stooq
 
 VERSION = 1
@@ -32,7 +34,7 @@ HELD = ("prices", "accounts", "vehicles")
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "apps", "folder")
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "apps", "folder", "keep_raw_days")
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,7 @@ class Fiche:
     accounts: tuple[str, ...] = ()
     folder: str | None = None
     vehicles: tuple[str, ...] = ()
+    keep_raw_days: int | None = None
 
     @property
     def rights(self) -> tuple[str, ...]:
@@ -91,6 +94,9 @@ def parse(text: str) -> Fiche:
         wrong.append("apps: true or false")
     if folder is not None and not isinstance(folder, str):
         wrong.append("folder: a full path")
+    days = raw.get("keep_raw_days")
+    if days is not None and (type(days) is not int or not 1 <= days <= 3650):
+        wrong.append("keep_raw_days: a number of days, from 1 to 3650")
     refs, topics = _strings(raw, "prices", wrong), _strings(raw, "lists", wrong)
     wrong += [why for ref in refs if (why := _wrong_price(ref, usage))]
     companies = _strings(raw, "accounts", wrong)
@@ -108,7 +114,7 @@ def parse(text: str) -> Fiche:
         wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, companies, folder, models)
+    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days)
 
 
 def load(path: Path) -> Fiche:
@@ -217,6 +223,8 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
                                 "rows_held": last.get("rows", 0), "last_checked": last.get("checked")}
     out["writes"] = [str(feed.feed_path(root, u, t)) for t in topics for u in feed.USAGES]
     out["writes"].append(str(root / feed.OWNER / "raw"))
+    if fiche.keep_raw_days:
+        out["notes"].append(f"deletes every raw copy of this folder older than {fiche.keep_raw_days} days")
     return out
 
 
@@ -244,4 +252,7 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
         good = good and not any("fault" in x for x in said["lists"]["lists"].values())
+    if fiche.keep_raw_days:
+        said["raw"] = prune(root, fiche.keep_raw_days, now)
+        good = good and "fault" not in said["raw"]
     return said, good

@@ -80,6 +80,11 @@ def test_what_stops_the_pass_is_in_the_report_too(tmp_path, monkeypatch):
     assert "the fiche lake" in go(tmp_path)["missed"]["setup"]
 
 
+def test_old_copies_that_stay_are_said(tmp_path):
+    (tmp_path / "etl/raw/20200101T000000Z/mine").mkdir(parents=True)
+    assert go(tmp_path, text=MINE + "keep_raw_days = 9\n")["missed"] == {"raw": "1 old runs could not be deleted"}
+
+
 def test_nothing_collected_is_not_a_good_pass(tmp_path, monkeypatch):
     monkeypatch.setattr(fiche, "run", lambda *_: ({"fiche": "pond", "prices": {"faults": {}}}, False))
     assert go(tmp_path)["missed"] == {"prices": "nothing was collected"}

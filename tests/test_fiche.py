@@ -151,3 +151,37 @@ def test_the_commands(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     monkeypatch.setenv("HUB_DATA", str(root))
     assert cli.main(["run"]) == 2 and "from the fiche pond" in capsys.readouterr().err
+
+
+def old_run(root, name, *more):
+    folder = root / "etl/raw" / name
+    folder.mkdir(parents=True)
+    for file in ("0000.bin", "index.json", *more):
+        (folder / file).write_text("{}")
+    return folder
+
+
+def test_the_raw_copies_are_kept_as_long_as_the_fiche_says(tmp_path):
+    past, recent = (old_run(tmp_path, (NOW - dt.timedelta(days=d)).strftime("%Y%m%dT%H%M%SZ")) for d in (31, 29))
+    other = tmp_path / "etl/raw/notes"
+    other.mkdir()
+    said, _ = go(tmp_path, MINE)
+    assert "raw" not in said and past.exists()
+    text = MINE + "keep_raw_days = 30\n"
+    assert "older than 30 days" in " ".join(fiche.preview(fiche.parse(text), tmp_path, {})["notes"]) and past.exists()
+    said, good = go(tmp_path, text, now=NOW + dt.timedelta(seconds=5))
+    assert good and said["raw"] == {"deleted": 1}
+    assert not past.exists() and recent.exists() and other.exists() and "binance:BTC/USDT" in read(tmp_path, "personal")
+
+
+def test_what_is_not_a_raw_copy_is_never_deleted(tmp_path):
+    mine = old_run(tmp_path, "20200101T000000Z", "mine.txt")
+    old_run(tmp_path, "20209901T000000Z")
+    said, good = go(tmp_path, MINE + "keep_raw_days = 1\n")
+    assert not good and said["raw"] == {"deleted": 0, "fault": "2 old runs could not be deleted"}
+    assert len(files(mine)) == 3
+
+
+@pytest.mark.parametrize("days", ["0", "-1", "true", '"30"', "1.5", "4000"])
+def test_a_wrong_number_of_days_is_refused(days):
+    assert "keep_raw_days:" in refused(MINE + f"keep_raw_days = {days}\n")
