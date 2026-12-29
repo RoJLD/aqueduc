@@ -1,5 +1,5 @@
 """aqueduc check FICHE | preview FICHE | run [FICHE] | lists | accounts | vehicles | replay RUN | wants |
-daily FICHE | schedule FICHE | ask FILE | fetch | files | site:
+daily FICHE | schedule FICHE | ask FILE | fetch | files | site | maps:
 
 one collection for the apps that delegate it."""
 
@@ -13,7 +13,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import accounts, crawl, daily, feed, fiche, files, lists, site, torrent, vehicles
+from . import accounts, crawl, daily, feed, fiche, files, lists, maps, site, torrent, vehicles
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -125,6 +125,14 @@ def _site(root: Path, a: argparse.Namespace, now: dt.datetime) -> int:
     return 1 if "fault" in said else 0
 
 
+def _maps(root: Path, names: list[str], now: dt.datetime) -> int:
+    if not names:
+        raise feed.SetupError("no map is asked for: etl/maps holds no .toml file")
+    said = [maps.run(root, name, now) for name in names]
+    _print(said)
+    return 1 if any("fault" in x for x in said) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aqueduc", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -159,6 +167,8 @@ def main(argv: list[str] | None = None) -> int:
     wp = sub.add_parser("site", help="read a site of the list, page by page (exit 1 when it stopped before its end)")
     wp.add_argument("do", choices=("list", "preview", "run"), help="list and preview ask nothing and write nothing")
     wp.add_argument("name", nargs="?", help="its file's name in etl/sites, without .toml")
+    mp = sub.add_parser("maps", help="cut the pieces of planets asked for in etl/maps (exit 1 when one has a fault)")
+    mp.add_argument("names", nargs="*", metavar="NAME", help="all when none is named")
     a = p.parse_args(argv)
     try:
         if a.cmd in ("daily", "schedule"):
@@ -177,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "files":
             _print(files.load(root))
             return 0
+        if a.cmd == "maps":
+            return _maps(root, a.names or maps.names(root), now)
         if a.cmd == "site":
             return _site(root, a, now)
         if a.cmd == "ask":
