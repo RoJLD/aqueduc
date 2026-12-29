@@ -170,10 +170,14 @@ class Pages:
         rest = model.removeprefix(said) if said and model.startswith(said) else None
         return rest is not None and (rest == "" or (len(rest) <= 3 and rest.isalpha()))
 
+    def _spelt(self) -> str:
+        """The model as the search is asked for it."""
+        return self._want.model
+
     def collect(self, web, now: dt.datetime, last: str) -> list[dict]:
         w = self._want
         url = f"{self.SITE}api.php?" + urllib.parse.urlencode({
-            "action": "query", "generator": "search", "gsrsearch": f"{w.make} {w.model}".replace("-", " "),
+            "action": "query", "generator": "search", "gsrsearch": f"{w.make} {self._spelt()}".replace("-", " "),
             "gsrlimit": PAGES, "prop": "revisions", "rvprop": "content|timestamp|ids", "rvslots": "main",
             "format": "json", "formatversion": 2, "maxlag": 5})
         body, known = self._reader.get(web, url, pause=5)

@@ -60,6 +60,10 @@ class Pages(wikipedia.Pages):
     NAME, KINDS, SOURCE, USAGE = "wikipedia-fr", ("motorcycle",), "Wikipedia (fr)", "open"
     SITE = "https://fr.wikipedia.org/w/"
 
+    def _spelt(self) -> str:
+        """« nx125 » finds nothing there; « nx 125 » finds « Honda NX 125 Transcity »."""
+        return " ".join(re.findall(r"[a-z]+|[\d.]+", self._want.model))
+
     def _is(self, title: str, box: dict[str, str]) -> bool:
         """By the page's title or the infobox's name, in any order: « Ducati 620 Monster » is a Monster 620. A word may
         follow, as in « NX 125 Transcity »: the page's title is kept with its values."""
