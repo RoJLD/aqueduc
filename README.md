@@ -109,6 +109,7 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 | ADEME, Car Labelling, today's list | cars sold new in France now | the same, with displacement and empty mass |
 | RDW, the Dutch register | cars, motorcycles, vans and trucks of any year | masses, displacement, cylinders, wheelbase, size, seats, top speed; a motorcycle's power |
 | FAA, the American civil aviation | some 390 types of aircraft, whatever the year; no helicopter | wingspan, length, height, masses at take-off and landing, approach speed, engines |
+| Wikipedia, in English | cars, motorcycles, vans, trucks, bicycles, boats and trains that have a page | what the page's infobox and its table by year give: torque, power, ratios, tyres, brakes, tank, masses, sizes, sails |
 
 - A vehicle is named `kind:make/model/year`, or `kind:make/model/year/<power>kW` to keep one engine:
   `car:ford/mondeo/2007/96kW`, `motorcycle:suzuki/sv650s/2003`. Spaces and dashes in the source's name do not count. The
@@ -124,8 +125,11 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
   driver of 75 kg), `mass_most` (the most allowed), `mass_landing`. So are the cycles of consumption, in `note`.
 - When fewer than five vehicles of the register are of the year, the years around are read too, up to five each way:
   `year_from` and `year_to` say so.
-- None of these sources gives the torque, the gear ratios, the tyres, the brakes or the tank. Boats, trains and bicycles
-  can be named, and have no source yet: they are in `unknown` in the report.
+- **Wikipedia's values are its contributors'**, under CC BY-SA 4.0: quote the page (`url` is the revision read) and pass on what you
+  make of them under the same licence. `note` keeps what the page adds: the version (« S »), « rear wheel », « to be
+  checked, says the page ». A page on a family of models is read for its versions: « SV650 » for the SV650S.
+- The torque, ratios, tyres, brakes and tank come from Wikipedia alone, and few pages have them all. A vehicle no source knows
+  is in `unknown` in the report.
 
 ## Whole lists
 

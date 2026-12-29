@@ -24,7 +24,8 @@ UNITS = {
     "power": "kW", "power_speed": "rpm", "torque": "Nm", "torque_speed": "rpm", "displacement": "cm3", "cylinders": "",
     "energy": "", "gearbox": "", "gears": "", "ratios": "", "primary_ratio": "", "final_ratio": "", "wheelbase": "m",
     "length": "m", "width": "m", "height": "m", "seats": "", "tyre_front": "", "tyre_rear": "", "brake_front": "",
-    "brake_rear": "", "tank": "l", "drag": "", "frontal_area": "m2",
+    "brake_rear": "", "tyres": "", "brakes": "", "transmission": "", "tank": "l", "draught": "m", "waterline": "m",
+    "sail_area": "m2", "mainsail_area": "m2", "drag": "", "frontal_area": "m2",
     "top_speed": "km/h", "time_to_100": "s", "stop_from_100": "m", "co2": "g/km", "consumption_urban": "l/100km",
     "consumption_road": "l/100km", "consumption_mixed": "l/100km"}
 STATUS = ("published", "computed")
