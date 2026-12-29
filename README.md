@@ -120,6 +120,9 @@ aqueduc accounts                   # the companies the apps want; a fiche names 
   shares of a company with several classes): free cash flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
 - One small request a company tells whether it filed something new; its figures are downloaded only then. A company that
   fails keeps its last records for seven days.
+- The SEC sometimes lists a report without giving its figures. `notes` in the report then says so, with the date of the
+  report, and the company is read again at each run until they come. It also says when a number has no listed title any more.
+- `revenue` may change `concept` from one period to another: compare two periods of the same one.
 
 ## Characteristics of vehicles
 

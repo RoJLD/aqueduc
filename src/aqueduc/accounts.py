@@ -37,7 +37,12 @@ def run(root: Path, web, now: dt.datetime, env: Mapping[str, str], *, extra: Seq
     state, reader = lists.known(root, STATE), sec.Reader(env)
     records, kept, report = [], {}, {}
     for ref in good:
-        rows, kept[ref], report[ref] = lists.one(sec.Company(ref, reader), root, web, now, state.get(ref, {}))
+        company = sec.Company(ref, reader)
+        rows, kept[ref], report[ref] = lists.one(company, root, web, now, state.get(ref, {}))
+        if not company.whole:
+            kept[ref] = {**kept[ref], "edition": None}  # read again at the next run
+        if company.notes:
+            report[ref]["notes"] = company.notes
         records += rows
     for usage in feed.USAGES:
         feed.write_feed(root, usage, TOPIC, records if usage == sec.USAGE else [], now)
