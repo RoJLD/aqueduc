@@ -8,4 +8,5 @@ fiche = 1
 name = "daily"
 usage = "personal"
 apps = true
+keep_raw_days = 30          # the sources' answers as they came; without it they are all kept
 # folder = 'C:\full\path'    # needed by the task; between single quotes, as a path of Windows holds \

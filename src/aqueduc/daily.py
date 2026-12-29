@@ -58,7 +58,7 @@ def run(f: fiche.Fiche, root: Path, live: Callable[[dt.datetime], object], now: 
     former = last(root)
     try:
         said, good = fiche.run(f, root, live, now, env)
-        missed = {f"{part}: {name}": why for part, got in said.items() if isinstance(got, dict)
+        missed = {f"{part}: {name}".removesuffix(": "): why for part, got in said.items() if isinstance(got, dict)
                   for name, why in _faults(got).items()}
         if not good and not missed:
             missed = {"prices": "nothing was collected"}

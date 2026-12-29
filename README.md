@@ -51,6 +51,7 @@ lists = ["dechets/sites"]
 accounts = []                            # listed companies, such as "sec:<its CIK, ten figures>"
 vehicles = ["car:ford/mondeo/2007"]      # kind:make/model/year
 apps = false                             # true: also what the apps of the folder ask for
+keep_raw_days = 30                       # without it, every raw copy is kept
 folder = "/full/path"                    # without it, the one HUB_DATA names
 ```
 
@@ -63,6 +64,9 @@ aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave n
 - **`usage`** has no default. With `company`, a source for personal use alone is refused in `prices`, and not asked when an
   app of the folder wants it. The folder must hold no personal price.
 - A name this version does not know is refused. Not there yet: other stores than the folder, sources of your own.
+- **`keep_raw_days`** deletes, at the end of each run of the fiche, every run of `etl/raw` older than that, whichever command
+  made it. The feeds, the reports, the files and the pages stay; only `replay` needs the raw copies. A folder of `etl/raw`
+  that holds anything else is left alone, and said.
 - One folder takes its prices from one fiche, its accounts from one, and its vehicles from one, as each feed is written
   whole. From then on `aqueduc run`, `aqueduc accounts` or `aqueduc vehicles` alone refuses there.
 - **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
@@ -85,7 +89,8 @@ aqueduc daily daily.toml                          # one pass now, the same as th
 - **`etl/daily.json` says how the last pass went**: `started`, `ended`, `good`, `last_good` and `missed`, with the reason for each.
   A pass that missed something exits with 1, and keeps what the others gave.
 - The task holds the path of the fiche, never a key: Stooq's key and the SEC's contact must be variables of your Windows account.
-- With a price of Euronext, a day's raw copies take about 10 MB, so 3 to 4 GB a year: delete old folders of `etl/raw` when you want.
+- With a price of Euronext, a day's raw copies take about 10 MB, so 3 to 4 GB a year. With
+  `keep_raw_days = 30`, as in the example, about 300 MB stay.
 - The task runs the Python that set it. After you move the fiche or that Python, set it again.
 - Elsewhere than on Windows, `schedule` changes nothing: it gives the line to add to `crontab`.
 
@@ -324,7 +329,7 @@ The feeds are the hub kit's format 1. `etl` is the role: the project's name does
 - A price has the date it is of (`event_time`) and the time it was read (`available_time`). A day still trading is not a close.
 - A price source that fails leaves its last prices in the feed for seven days, with their own date.
 - A record of one right of use is refused in the other's file. **A company is given the `open` folder alone.**
-- The raw copies are never deleted by Aqueduc.
+- The raw copies are never deleted by Aqueduc, unless a fiche says [how long to keep them](#a-fiche).
 - The pages of a site have no raw copy beside the file kept: `replay` does not read them.
 
 ## What never enters the repository
