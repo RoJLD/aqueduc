@@ -50,6 +50,12 @@ def _template(m: re.Match) -> str:
     name = " ".join(name.split()).lower()
     if name in ("convert", "cvt"):
         return f" {_converted(args)} "
+    if name in ("unité", "nb", "nombre"):  # the French pages': « {{unité|124|cm³}} »
+        return f" {' '.join(a.strip() for a in args[:2] if '=' not in a)} "
+    if name.startswith("formatnum:"):
+        return name.removeprefix("formatnum:")
+    if name in ("2", "3") and not args:  # « cm{{3}} »
+        return name
     if name in LISTS:
         return "; ".join(args)
     if name in ("verify source", "citation needed", "cn", "dubious", "failed verification"):

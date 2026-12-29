@@ -121,6 +121,11 @@ def http_get(url: str, contact: str = "", sift: Sift | None = None) -> bytes:
     return body
 
 
+def site(host: str) -> str:
+    """Who answers behind a host: Wikipedia's languages are one, to be asked slowly and left at the first refusal."""
+    return "wikipedia.org" if host.endswith(".wikipedia.org") else host
+
+
 class Direct:
     """Asks the sources and writes nothing."""
 
@@ -145,9 +150,9 @@ class Direct:
         leaves this function, or is written. ``sift`` does the same of an answer too large to be held, while it comes.
         """
         host = urllib.parse.urlsplit(url).hostname or ""
-        if pause and host in self._asked:
+        if pause and site(host) in self._asked:
             self._sleep(pause)
-        self._asked.add(host)
+        self._asked.add(site(host))
         full = url + ("&" + urllib.parse.urlencode(secret) if secret else "")
         more = {**({"contact": contact} if contact else {}), **({"sift": sift} if sift else {})}
         body = self._get(full, **more)

@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from ..feed import stamp
-from ..raw import FetchError
+from ..raw import FetchError, site
 
 TOPIC = "vehicules/fiches"
 FAMILY = "vehicle.sheet"
@@ -83,7 +83,7 @@ class Reader:
         self._stopped: dict[str, FetchError] = {}
 
     def get(self, web, url: str, clean=None, pause: float = 0.5, sift=None) -> tuple[bytes, dt.datetime]:
-        host = url.split("/")[2]
+        host = site(url.split("/")[2])
         if host in self._stopped:
             raise self._stopped[host]
         if url not in self._got:

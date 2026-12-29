@@ -140,6 +140,7 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 | ASTRA, the Swiss type approvals | cars and motorcycles approved in Switzerland since 1995 | torque and power with their speeds, tyres, brakes, gears, masses, sizes, seats, top speed |
 | FAA, the American civil aviation | some 390 types of aircraft, whatever the year; no helicopter | wingspan, length, height, masses at take-off and landing, approach speed, engines |
 | Wikipedia, in English | cars, motorcycles, vans, trucks, bicycles, boats and trains that have a page | what the page's infobox and its table by year give: torque, power, ratios, tyres, brakes, tank, masses, sizes, sails |
+| Wikipedia, in French | motorcycles that have a page | what the infobox gives: tank, torque, power, brakes, tyres, dry mass, wheelbase |
 
 - A vehicle is named `kind:make/model/year`, or `kind:make/model/year/<power>kW` to keep one engine:
   `car:ford/mondeo/2007/96kW`, `motorcycle:suzuki/sv650s/2003`. Spaces and dashes in the source's name do not count. The
