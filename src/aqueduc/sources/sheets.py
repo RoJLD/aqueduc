@@ -6,7 +6,7 @@ import datetime as dt
 import math
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from ..feed import stamp
@@ -71,20 +71,24 @@ def want(ref: str) -> Want | None:
 
 
 class Reader:
-    """The sources for one run: each address asked once, and a host that refuses is asked nothing more."""
+    """The sources for one run: each address asked once, and a host that refuses is asked nothing more.
 
-    def __init__(self) -> None:
+    ``wants``: all the vehicles of the run, for a source that is read once for them all.
+    """
+
+    def __init__(self, wants: Sequence[Want] = ()) -> None:
+        self.wants = tuple(wants)
         self._got: dict[str, tuple[bytes, dt.datetime]] = {}
         self._made: dict[str, object] = {}
         self._stopped: dict[str, FetchError] = {}
 
-    def get(self, web, url: str, clean=None, pause: float = 0.5) -> tuple[bytes, dt.datetime]:
+    def get(self, web, url: str, clean=None, pause: float = 0.5, sift=None) -> tuple[bytes, dt.datetime]:
         host = url.split("/")[2]
         if host in self._stopped:
             raise self._stopped[host]
         if url not in self._got:
             try:
-                self._got[url] = web.get(url, pause=pause, clean=clean)
+                self._got[url] = web.get(url, pause=pause, clean=clean, sift=sift)
             except FetchError as e:
                 if e.stop:
                     self._stopped[host] = e

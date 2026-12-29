@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import http.client
+import io
 import json
 import re
 import time
@@ -25,8 +26,10 @@ from .feed import OWNER, instant, stamp, write_json
 
 MAX_BYTES = 64 * 1024 * 1024
 Clean = Callable[[bytes], bytes]
+Sift = Callable[[io.BufferedIOBase], bytes]  # reads a very large answer as it comes, and gives what is kept of it
 RUN = re.compile(r"\d{8}T\d{6}Z")
 COPY = re.compile(r"\d{4,}\.bin")
+TRIES, PAUSE = 3, 5  # for a large answer that stops on the way: times without a byte, seconds between
 TIMEOUT = 120  # Euronext prepares its file when asked
 
 
@@ -45,8 +48,53 @@ class _Stay(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def http_get(url: str, contact: str = "") -> bytes:
+class _Long(io.RawIOBase):
+    """A very large answer, read as it comes. When the connection drops, the rest is asked for from where it stopped,
+    as long as the file is still the same and each part brings something."""
+
+    def __init__(self, answer, again: Callable[[dict[str, str]], http.client.HTTPResponse]) -> None:
+        self._answer, self._again, self._at = answer, again, 0
+        self._whole = int(answer.headers.get("Content-Length") or 0)
+        self._mark = answer.headers.get("ETag") or answer.headers.get("Last-Modified") or ""
+        self._tries = TRIES
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, room) -> int:
+        while True:
+            try:
+                got = self._answer.read(len(room))
+                if got or self._at >= self._whole:  # at the end, or of an unknown length
+                    break
+                why: Exception = OSError("cut short")
+            except (http.client.HTTPException, OSError) as e:
+                why = e
+            self._resume(why)
+        room[:len(got)] = got
+        self._at += len(got)
+        if got:
+            self._tries = TRIES
+        return len(got)
+
+    def _resume(self, why: Exception) -> None:
+        if not self._mark or not self._whole or not self._tries:
+            raise why
+        self._tries -= 1
+        self._answer.close()
+        time.sleep(PAUSE)
+        self._answer = self._again({"Range": f"bytes={self._at}-", "If-Range": self._mark})
+        if self._answer.status != http.client.PARTIAL_CONTENT:
+            raise OSError("changed while it was read")
+
+    def close(self) -> None:
+        self._answer.close()
+        super().close()
+
+
+def http_get(url: str, contact: str = "", sift: Sift | None = None) -> bytes:
     """One GET, https alone. ``contact``: added to the program's name for a host that asks for one.
+    ``sift``: reads the answer in place of keeping it whole; what it gives back is held to ``MAX_BYTES``.
 
     The error says the host and the status, never the address: it may hold a key.
     """
@@ -55,12 +103,14 @@ def http_get(url: str, contact: str = "") -> bytes:
         raise FetchError(f"{host}: not https")
     agent = {"User-Agent": f"aqueduc/{__version__} {contact}".strip()}
     ask = urllib.request.build_opener(_Stay).open if contact else urllib.request.urlopen
-    req = urllib.request.Request(url, headers=agent)  # noqa: S310  https, checked above
+
+    def send(more: dict[str, str]) -> http.client.HTTPResponse:
+        return ask(urllib.request.Request(url, headers={**agent, **more}), timeout=TIMEOUT)  # noqa: S310  https, above
     try:
-        with ask(req, timeout=TIMEOUT) as r:
-            body = r.read(MAX_BYTES + 1)
+        with send({}) as r:
+            body = sift(io.BufferedReader(_Long(r, send), 1 << 16)) if sift else r.read(MAX_BYTES + 1)
             # Some answer so without being asked.
-            if len(body) <= MAX_BYTES and r.headers.get("Content-Encoding") == "gzip":
+            if not sift and len(body) <= MAX_BYTES and r.headers.get("Content-Encoding") == "gzip":
                 body = zlib.decompressobj(zlib.MAX_WBITS | 16).decompress(body, MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         raise FetchError(f"{host}: HTTP {e.code}", stop=e.code in (401, 403, 418, 429)) from None
@@ -86,20 +136,21 @@ class Direct:
         return self._clock().replace(microsecond=0)
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
+            clean: Clean | None = None, contact: str = "", sift: Sift | None = None) -> tuple[bytes, dt.datetime]:
         """The answer, and when it was known here. ``secret``: parameters sent and never kept.
 
         ``contact``: who runs the program, for a host that asks; sent and never kept either.
 
         ``clean`` takes out of an answer what must not be kept, such as the names of persons: only what it gives back
-        leaves this function, or is written.
+        leaves this function, or is written. ``sift`` does the same of an answer too large to be held, while it comes.
         """
         host = urllib.parse.urlsplit(url).hostname or ""
         if pause and host in self._asked:
             self._sleep(pause)
         self._asked.add(host)
         full = url + ("&" + urllib.parse.urlencode(secret) if secret else "")
-        body = self._get(full, contact) if contact else self._get(full)
+        more = {**({"contact": contact} if contact else {}), **({"sift": sift} if sift else {})}
+        body = self._get(full, **more)
         if any(v and v.encode() in body for v in (secret or {}).values()):
             raise FetchError(f"{host}: the answer repeats the key, it is not kept", stop=True)
         return clean(body) if clean else body, self.now()
@@ -123,15 +174,15 @@ class Live(Direct):
         return wanted
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
-        body, at = super().get(url, secret, pause, clean, contact)
+            clean: Clean | None = None, contact: str = "", sift: Sift | None = None) -> tuple[bytes, dt.datetime]:
+        body, at = super().get(url, secret, pause, clean, contact, sift)
         self._dir.mkdir(parents=True, exist_ok=True)
         name = f"{len(self._index):04d}.bin"
         path = self._dir / name
         path.touch(mode=0o600)
         path.write_bytes(body)
         self._index.append({"file": name, "url": url, "at": stamp(at), "sha256": hashlib.sha256(body).hexdigest(),
-                            **({"cleaned": True} if clean else {})})
+                            **({"cleaned": True} if clean or sift else {})})
         write_json(self._dir / "index.json", {"v": 1, "refs": self._refs, "answers": self._index})
         return body, at
 
@@ -178,8 +229,8 @@ class Replay:
         self._answers = {a["url"]: (folder / Path(a["file"]).name, a) for a in index["answers"]}
 
     def get(self, url: str, secret: dict[str, str] | None = None, pause: float = 0.0,
-            clean: Clean | None = None, contact: str = "") -> tuple[bytes, dt.datetime]:
-        """The copy is already as ``clean`` left it."""
+            clean: Clean | None = None, contact: str = "", sift: Sift | None = None) -> tuple[bytes, dt.datetime]:
+        """The copy is already as ``clean`` or ``sift`` left it."""
         if url not in self._answers:
             raise FetchError("not in the raw copies of this run")
         path, answer = self._answers[url]
