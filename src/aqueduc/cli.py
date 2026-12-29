@@ -1,5 +1,5 @@
 """aqueduc check FICHE | preview FICHE | run [FICHE] | lists | accounts | vehicles | replay RUN | wants |
-ask FILE | fetch | files | site:
+daily FICHE | schedule FICHE | ask FILE | fetch | files | site:
 
 one collection for the apps that delegate it."""
 
@@ -13,7 +13,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import accounts, crawl, feed, fiche, files, lists, site, torrent, vehicles
+from . import accounts, crawl, daily, feed, fiche, files, lists, site, torrent, vehicles
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -21,6 +21,8 @@ from .sources import sec
 
 
 def _print(body: object) -> None:
+    if sys.stdout is None:  # started by a task, without a window
+        return
     sys.stdout.reconfigure(encoding="utf-8")
     print(json.dumps(body, ensure_ascii=False, indent=2))
 
@@ -82,6 +84,17 @@ def _fiche(path: Path, cmd: str, now: dt.datetime) -> int:
     return 0 if good else 1
 
 
+def _daily(a: argparse.Namespace, now: dt.datetime) -> int:
+    if a.cmd == "schedule":
+        _print(daily.schedule(a.fiche, a.at, apply=a.apply, remove=a.remove))
+        return 0
+    f = fiche.load(a.fiche)
+    root = fiche.root_of(f, os.environ)
+    said = daily.run(f, root, lambda at: Live(root, at), now, os.environ)
+    _print(said)
+    return 0 if said["good"] else 1
+
+
 def _sites(root: Path, now: dt.datetime) -> dict:
     """Every file of the list: by what right its site is read, until when, or what is wrong with it."""
     said: dict = {}
@@ -120,6 +133,14 @@ def main(argv: list[str] | None = None) -> int:
         sub.add_parser(name, help=what).add_argument("fiche", type=Path)
     np = sub.add_parser("run", help="collect once and write the feeds (exit 1 when nothing could be collected)")
     np.add_argument("fiche", type=Path, nargs="?", help="what to collect; without it, the prices the apps want")
+    dp = sub.add_parser("daily", help="collect a fiche, keep its report in etl/daily.json (exit 1 when a part fails)")
+    dp.add_argument("fiche", type=Path)
+    tp = sub.add_parser("schedule", help="the Windows task that collects a fiche each day: the plan, unless --apply")
+    tp.add_argument("fiche", type=Path)
+    tp.add_argument("--at", default=daily.AT, help=f"the hour of this computer (default {daily.AT})")
+    do = tp.add_mutually_exclusive_group()
+    do.add_argument("--apply", action="store_true", help="set the task, or change its hour")
+    do.add_argument("--remove", action="store_true", help="take the task away; what was collected stays")
     lp = sub.add_parser("lists", help="check the whole lists, download what changed (exit 1 when one has a fault)")
     lp.add_argument("topics", nargs="*", metavar="TOPIC", help=f"all when none is named: {', '.join(lists.TOPICS)}")
     sub.add_parser("accounts", help="read the accounts of the companies the apps want (exit 1 when one has a fault)")
@@ -140,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     wp.add_argument("name", nargs="?", help="its file's name in etl/sites, without .toml")
     a = p.parse_args(argv)
     try:
+        if a.cmd in ("daily", "schedule"):
+            return _daily(a, dt.datetime.now(dt.UTC).replace(microsecond=0))
         if getattr(a, "fiche", None):
             return _fiche(a.fiche, a.cmd, dt.datetime.now(dt.UTC).replace(microsecond=0))
         root = feed.common_root(os.environ.get(feed.ENV))
