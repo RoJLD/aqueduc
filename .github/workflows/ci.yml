@@ -15,3 +15,4 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest --cov=aqueduc --cov-fail-under=90
+        env: {AQUEDUC_TEST_TASK: "1"}  # on Windows, a real task is set and taken away
