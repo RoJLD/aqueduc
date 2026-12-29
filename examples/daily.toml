@@ -1,0 +1,11 @@
+# What the apps of the common folder ask for, each day, for your own use:
+#   aqueduc preview daily.toml             what it would ask for and write
+#   aqueduc schedule daily.toml            the Windows task it would set; nothing changes
+#   aqueduc schedule daily.toml --apply    sets it; --remove takes it away
+# Keep your copy with your private data.
+
+fiche = 1
+name = "daily"
+usage = "personal"
+apps = true
+# folder = 'C:\full\path'    # needed by the task; between single quotes, as a path of Windows holds \

@@ -36,7 +36,7 @@ aqueduc replay 20261205T060000Z    # read a former run again without the network
 ```
 
 `run` prints a report: what was collected, what was kept, and why a reference gave nothing. It exits with 1 when nothing
-at all could be collected, 2 when something has to be set first. Nothing schedules it: run it once a day, after the closes.
+at all could be collected, 2 when something has to be set first. Run it once a day, after the closes, or [let a task do it](#every-day-by-itself).
 
 ## A fiche
 
@@ -62,11 +62,32 @@ aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave n
 
 - **`usage`** has no default. With `company`, a source for personal use alone is refused in `prices`, and not asked when an
   app of the folder wants it. The folder must hold no personal price.
-- A name this version does not know is refused. Not there yet: a schedule, other stores than the folder, sources of your own.
+- A name this version does not know is refused. Not there yet: other stores than the folder, sources of your own.
 - One folder takes its prices from one fiche, its accounts from one, and its vehicles from one, as each feed is written
   whole. From then on `aqueduc run`, `aqueduc accounts` or `aqueduc vehicles` alone refuses there.
 - **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
   [examples/](examples) has two to start from.
+
+## Every day, by itself
+
+A fiche can be collected each day by a task of Windows. Nothing sets it but you:
+
+```sh
+aqueduc schedule daily.toml                       # the plan, whether the task is there, and what the last pass said
+aqueduc schedule daily.toml --at 20:00 --apply    # sets it, or changes its hour
+aqueduc schedule daily.toml --remove              # takes it away; what was collected stays
+aqueduc daily daily.toml                          # one pass now, the same as the task's
+```
+
+- [examples/daily.toml](examples/daily.toml) collects what the apps ask for. The fiche must name its `folder`.
+- The task runs while you are signed in, without a window, and needs a network. If the computer was off at that hour, it runs
+  once it is on again.
+- **`etl/daily.json` says how the last pass went**: `started`, `ended`, `good`, `last_good` and `missed`, with the reason for each.
+  A pass that missed something exits with 1, and keeps what the others gave.
+- The task holds the path of the fiche, never a key: Stooq's key and the SEC's contact must be variables of your Windows account.
+- With a price of Euronext, a day's raw copies take about 10 MB, so 3 to 4 GB a year: delete old folders of `etl/raw` when you want.
+- The task runs the Python that set it. After you move the fiche or that Python, set it again.
+- Elsewhere than on Windows, `schedule` changes nothing: it gives the line to add to `crontab`.
 
 ## Accounts of listed companies
 
@@ -288,6 +309,7 @@ All in the common folder that `HUB_DATA` names:
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
 | `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, its accounts, and its vehicles |
+| `etl/daily.json` | Aqueduc: the report of the last daily pass |
 | `etl/accounts.json` | Aqueduc: each company's last filing and when it was last checked |
 | `etl/vehicles.json` | Aqueduc: each vehicle's edition in each source and when it was last checked |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
