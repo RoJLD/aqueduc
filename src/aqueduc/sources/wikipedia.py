@@ -13,7 +13,6 @@ from ..raw import FetchError
 from .base import instant_of
 from .sheets import Reader, Want, fold, number, sheet, value
 
-API = "https://en.wikipedia.org/w/api.php"
 LICENCE = "CC BY-SA 4.0"
 PAGES = 10  # a model of five generations has as many pages, and one of its own
 AGES = 35  # years
@@ -147,6 +146,7 @@ def by_year(table: list[list[str]], year: int) -> tuple[list[dict], tuple[int, i
 
 class Pages:
     NAME, KINDS, SOURCE, USAGE = "wikipedia", KINDS, "Wikipedia (en)", "open"
+    SITE = "https://en.wikipedia.org/w/"
 
     def __init__(self, want: Want, reader: Reader) -> None:
         self._want, self._reader = want, reader
@@ -172,7 +172,7 @@ class Pages:
 
     def collect(self, web, now: dt.datetime, last: str) -> list[dict]:
         w = self._want
-        url = f"{API}?" + urllib.parse.urlencode({
+        url = f"{self.SITE}api.php?" + urllib.parse.urlencode({
             "action": "query", "generator": "search", "gsrsearch": f"{w.make} {w.model}".replace("-", " "),
             "gsrlimit": PAGES, "prop": "revisions", "rvprop": "content|timestamp|ids", "rvslots": "main",
             "format": "json", "formatversion": 2, "maxlag": 5})
@@ -200,6 +200,6 @@ class Pages:
             found.append((f", {first}" + ("" if first == last else f" to {last or 'now'}"), values, (first, last)))
         return [r for i, (what, values, span) in enumerate(found) if values and (r := sheet(
             w, self.NAME, source=self.SOURCE, licence=LICENCE,
-            url=f"https://en.wikipedia.org/w/index.php?oldid={int(revision['revid'])}", make=w.make,
+            url=f"{self.SITE}index.php?oldid={int(revision['revid'])}", make=w.make,
             variant=title + what, key=f"{title}/{i}", event=stamp(instant_of(revision["timestamp"])), known=known,
             years=span, values=values))]

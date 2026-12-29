@@ -206,18 +206,20 @@ agreement or being its author, there is no right, and no file. A commercial use 
   manuals, and serve to plan airports, not to fly. The column of names taken from another body's list is not read. Feet,
   pounds and knots are converted.
 
-## Wikipedia, in English: `open`
+## Wikipedia, in English and in French: `open`
 
-- **What:** the infobox and the table by year of the page on a model, through its
-  [API](https://www.mediawiki.org/wiki/API:Main_page) (`en.wikipedia.org`), made for programs.
+- **What:** the infobox and the table by year of the English page on a model, and the infobox of the French page on a motorcycle,
+  through its [API](https://www.mediawiki.org/wiki/API:Main_page) (`en.wikipedia.org`, `fr.wikipedia.org`), made for programs.
 - **Terms:** its texts are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), read on 2026-12-29.
 - **Allowed:** free reuse, commercial or not.
 - **Conditions:** the page is quoted (`url` names the revision), a change is said (`note` says a conversion), and what is made of
   the texts is shared under the same licence.
-- **Conditions of access:** one request a vehicle and a month, five seconds apart, and no other as soon as one is refused. It
+- **Conditions of access:** one request a vehicle, a language and a month, five seconds apart, and no other as soon as one is
+  refused, in either language. It
   refuses programs that share an address with many others, such as a cloud's: run it from your own computer.
 - **Limits:** anyone may write there. A value may be wrong, or of another country's version. A table is read only when its columns
-  are years; other tables and the text are not.
+  are years; other tables and the text are not. The French infoboxes give bare figures: the power is read in French horsepower, and
+  the torque in Nm or m·kg, whichever agrees with the power; when neither does, it is left out.
 
 ## Not found
 
