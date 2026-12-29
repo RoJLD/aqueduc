@@ -98,7 +98,8 @@ def measures(name: str, units: dict[str, float], text: str) -> list[dict]:
         worth = units[unit]
         got = number(m[1].replace(",", ""))
         note = _note(after, unit)
-        out.append(value(name, number(round(got * worth, 3 if units is LENGTH else 1)) if got else None, note=note))
+        digits = 3 if units is LENGTH or unit in METRIC else 1  # a figure the page gives in metric is kept as it is
+        out.append(value(name, number(round(got * worth, digits)) if got else None, note=note))
         if name in SPEEDS and (at := AT.match(after)):
             out.append(value(SPEEDS[name], number(at[1].replace(",", "")), note=_note(after)))
     return [v for v in out if v]

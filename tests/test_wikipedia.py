@@ -150,6 +150,7 @@ def test_years_measures_and_tables():
     units = wikipedia.LENGTH
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|5|ft|6|in}}"))] == [1.676]
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|4|-|5|m|ft}}, 13 ft"))] == [4, 5]
+    assert [v["value"] for v in measures("mainsail_area", wikipedia.AREA, "7.06 m2 (76.0 sq ft)")] == [7.06]
     assert measures("length", units, "long, 12 bananas, 0 m") == []
     assert by_year([["Rig", "Area"], ["A", "7"]], 2003) is None and by_year([], 2003) is None
     assert by_year([["Year", "1999", "2001"], ["Power", "1 kW", "2 kW"]], 2003) is None
