@@ -16,7 +16,7 @@ from .sheets import Reader, Want, fold, number, sheet, value
 API = "https://en.wikipedia.org/w/api.php"
 LICENCE = "CC BY-SA 4.0"
 PAGES = 10  # a model of five generations has as many pages, and one of its own
-AGES = 35  # years: a longer production is most often two figures misread
+AGES = 35  # years
 LONG = 200  # characters: a longer text is a paragraph, not a characteristic
 KINDS = ("car", "motorcycle", "van", "truck", "bicycle", "boat", "train")
 
@@ -62,10 +62,11 @@ def periods(text: str) -> list[tuple[int, int | None]]:
     """« 1999–2012, 2016–present »: each first and last year, None while it goes on."""
     out = []
     for first, last in YEARS.findall(DATE.sub("", text)):
-        if last.isdigit():
-            end = int(last if len(last) == 4 else first[:2] + last)
-            end += 100 if end < int(first) and len(last) == 2 else 0  # « 1999–02 »
-            end = end if 0 <= end - int(first) <= AGES else int(first)
+        if last.isdigit() and len(last) == 4:
+            end = max(int(last), int(first))
+        elif last.isdigit():  # « 1999–02 » is 2002; « 1992 – 31 » is most often half a date
+            end = int(first) + (int(last) - int(first)) % 100
+            end = end if end - int(first) <= AGES else int(first)
         else:
             end = None if last else int(first)
         out.append((int(first), end))

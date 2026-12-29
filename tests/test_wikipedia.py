@@ -145,7 +145,8 @@ def test_years_measures_and_tables():
     assert periods("1999–02, 2016–present, 2020") == [(1999, 2002), (2016, None), (2020, 2020)]
     assert periods("1 November 2000 – 1 August 2007") == [(2000, 2007)]
     assert periods("November 1992 – 31 August 1996 (Europe); May 3, 1998 – present") == [(1992, 1996), (1998, None)]
-    assert periods("1912 – 31, 2003 – 1990") == [(1912, 1931), (2003, 2003)]
+    assert periods("1912 – 31, 2003 – 1990, 1956–2009, 1992–31") == [
+        (1912, 1931), (2003, 2003), (1956, 2009), (1992, 1992)]
     units = wikipedia.LENGTH
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|5|ft|6|in}}"))] == [1.676]
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|4|-|5|m|ft}}, 13 ft"))] == [4, 5]
