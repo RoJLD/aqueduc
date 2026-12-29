@@ -15,7 +15,8 @@ from .sheets import Reader, Want, fold, number, sheet, value
 
 API = "https://en.wikipedia.org/w/api.php"
 LICENCE = "CC BY-SA 4.0"
-PAGES = 5
+PAGES = 10  # a model of five generations has as many pages, and one of its own
+AGES = 35  # years: a longer production is most often two figures misread
 LONG = 200  # characters: a longer text is a paragraph, not a characteristic
 KINDS = ("car", "motorcycle", "van", "truck", "bicycle", "boat", "train")
 
@@ -46,9 +47,13 @@ NAMES = {
     "primarydrive": ("primary_ratio", RATIO), "finalreduction": ("final_ratio", RATIO),
     "finaldriveratio": ("final_ratio", RATIO)}
 SPEEDS = {"power": "power_speed", "torque": "torque_speed"}
+DECIMAL = re.compile(r"(?<![\d/.])\d{1,2}\.\d{1,4}(?![\d/])")
 GEAR = re.compile(r"^(\d{1,2})(?:st|nd|rd|th)(?:gear)?$")
 UNIT = re.compile(r"(?<![\w./])(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z][A-Za-z./·⋅\-]*(?:\s(?:gal|ft|lb))?[23²³]?)")
 AT = re.compile(r"^\s*(?:\([^()]*\)\s*)?@\s*([\d,]{3,7})\s*rpm")
+MONTH = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+# « 1 November 2000 », « November 2000 », « November 1, 2000 »: the year alone counts.
+DATE = re.compile(rf"\b(?:\d{{1,2}}\s+)?{MONTH}\.?\s+(?:\d{{1,2}},\s*)?(?=\d{{4}}\b)")
 SAID = re.compile(r"\(([^()]*)\)")
 YEARS = re.compile(r"\b((?:18|19|20)\d\d)\b(?:\s*(?:[-–—]|to)\s*((?:18|19|20)?\d\d\b|present|current|now))?", re.I)
 
@@ -56,10 +61,11 @@ YEARS = re.compile(r"\b((?:18|19|20)\d\d)\b(?:\s*(?:[-–—]|to)\s*((?:18|19|20
 def periods(text: str) -> list[tuple[int, int | None]]:
     """« 1999–2012, 2016–present »: each first and last year, None while it goes on."""
     out = []
-    for first, last in YEARS.findall(text):
+    for first, last in YEARS.findall(DATE.sub("", text)):
         if last.isdigit():
             end = int(last if len(last) == 4 else first[:2] + last)
             end += 100 if end < int(first) and len(last) == 2 else 0  # « 1999–02 »
+            end = end if 0 <= end - int(first) <= AGES else int(first)
         else:
             end = None if last else int(first)
         out.append((int(first), end))
@@ -70,11 +76,11 @@ def _of_year(text: str, year: int) -> tuple[int, int | None] | None:
     return next((p for p in periods(text) if p[0] <= year and (p[1] is None or year <= p[1])), None)
 
 
-def _note(after: str, unit: str) -> str:
+def _note(after: str, unit: str = "") -> str:
     """What the page adds in brackets to a value, but for the same value in other units: « (S) », « (rear wheel) »."""
     said = [" ".join(s.split()) for s in SAID.findall(after)]
     kept = [s for s in dict.fromkeys(said) if s and not re.match(r"[\d.,]+", s)]
-    return "; ".join([*kept, *([] if unit in METRIC else [f"converted from {unit}"])])
+    return "; ".join([*kept, *([] if not unit or unit in METRIC else [f"converted from {unit}"])])
 
 
 def measures(name: str, units: dict[str, float], text: str) -> list[dict]:
@@ -93,7 +99,7 @@ def measures(name: str, units: dict[str, float], text: str) -> list[dict]:
         note = _note(after, unit)
         out.append(value(name, number(round(got * worth, 3 if units is LENGTH else 1)) if got else None, note=note))
         if name in SPEEDS and (at := AT.match(after)):
-            out.append(value(SPEEDS[name], number(at[1].replace(",", "")), note=note))
+            out.append(value(SPEEDS[name], number(at[1].replace(",", "")), note=_note(after)))
     return [v for v in out if v]
 
 
@@ -106,13 +112,14 @@ def _values(label: str, markup: str) -> list[dict]:
     if units is TEXT:
         return [value(name, text)] if 1 < len(text) <= LONG else []
     if units is RATIO:
-        return [v for v in [value(name, _ratio(text))] if v]
+        got = DECIMAL.search(text)
+        return [value(name, number(got[0]), note=text[got.end():].strip(" );,")[:LONG])] if got else []
     return measures(name, units, text)
 
 
 def _ratio(text: str) -> float | int | None:
     """« 34/71 (2.088) » is 2.088: the ratio itself, not the teeth."""
-    got = re.search(r"(?<![\d/])\d{1,2}\.\d{1,4}(?![\d/])", text)
+    got = DECIMAL.search(text)
     return number(got[0]) if got else None
 
 
@@ -187,7 +194,8 @@ class Pages:
         if made and periods(made) and not years:
             return []
         found = [("", [v for k, raw in box.items() for v in _values(k, raw)], years or (None, None))]
-        found += [(f", {got[1][0]} to {got[1][1] or 'now'}", *got) for t in tables if (got := by_year(t, w.year))]
+        for first, last, values in ((*got[1], got[0]) for t in tables if (got := by_year(t, w.year))):
+            found.append((f", {first}" + ("" if first == last else f" to {last or 'now'}"), values, (first, last)))
         return [r for i, (what, values, span) in enumerate(found) if values and (r := sheet(
             w, self.NAME, source=self.SOURCE, licence=LICENCE,
             url=f"https://en.wikipedia.org/w/index.php?oldid={int(revision['revid'])}", make=w.make,

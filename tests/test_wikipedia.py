@@ -103,14 +103,14 @@ def test_the_infobox_and_the_column_of_the_year_are_read(tmp_path):
         "wheelbase": [(1.44, "naked"), (1.43, "S")], "transmission": [("6-speed manual, chain", "")],
         "brakes": [("Front: disc; Rear: drum", "")]}
     assert (box["variant"], box["year_from"], box["year_to"]) == ("Pond Wren125", 1999, 2012)
-    assert (table["variant"], table["year_from"], table["year_to"]) == ("Pond Wren125, 2003 to 2003", 2003, 2003)
+    assert (table["variant"], table["year_from"], table["year_to"]) == ("Pond Wren125, 2003", 2003, 2003)
     assert named(table) == {
         "power": [(12, "rear wheel")], "power_speed": [(8800, "rear wheel")],
-        "torque": [(13.6, "claimed; converted from lbfft")], "torque_speed": [(7000, "claimed; converted from lbfft")],
+        "torque": [(13.6, "claimed; converted from lbfft")], "torque_speed": [(7000, "claimed")],
         "mass_dry": [(100, "to be checked, says the page"), (104, "S"), (107, "SA")],
         "tank": [(11, ""), (10, "California")], "tyre_front": [("100/80-17 (52S), tubeless", "")],
         "primary_ratio": [(2.088, "")], "ratios": [([2.461, 1.777], "")], "gears": [(2, "")],
-        "final_ratio": [(3, "")]}
+        "final_ratio": [(3, "46/15 on later models")]}
     assert table["licence"] == "CC BY-SA 4.0" and table["url"].endswith("?oldid=7")
     assert table["event_time"] == "2026-12-01T10:00:00Z"
     assert len(asked) == 1 and "gsrsearch=pond+wren125s" in asked[0]
@@ -143,6 +143,9 @@ def test_which_page_is_on_a_model(make, model, title, good):
 
 def test_years_measures_and_tables():
     assert periods("1999–02, 2016–present, 2020") == [(1999, 2002), (2016, None), (2020, 2020)]
+    assert periods("1 November 2000 – 1 August 2007") == [(2000, 2007)]
+    assert periods("November 1992 – 31 August 1996 (Europe); May 3, 1998 – present") == [(1992, 1996), (1998, None)]
+    assert periods("1912 – 31, 2003 – 1990") == [(1912, 1931), (2003, 2003)]
     units = wikipedia.LENGTH
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|5|ft|6|in}}"))] == [1.676]
     assert [v["value"] for v in measures("length", units, wikitext.plain("{{cvt|4|-|5|m|ft}}, 13 ft"))] == [4, 5]
