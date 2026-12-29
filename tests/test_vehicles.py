@@ -111,7 +111,7 @@ def bike(name="WREN 125 S", n=10, **more):
 
 
 class Web:
-    """The three hosts, on invented answers."""
+    """The hosts, on invented answers."""
 
     def __init__(self):
         self.files = {2012: zipped(CSV.encode("cp1252"))}
@@ -131,6 +131,8 @@ class Web:
         self.down, self.asked = {}, []
 
     def __call__(self, url, contact=""):
+        if "wikipedia" in url:  # tests/test_wikipedia.py
+            return b"{}"
         self.asked.append(url)
         for part, error in self.down.items():
             if part in url:
