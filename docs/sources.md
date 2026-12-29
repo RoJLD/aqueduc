@@ -175,6 +175,19 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
   give is left out. The mass in running order is worked out by the register from the empty one. The power is not in this
   dataset: it is worked out from a ratio with two decimals, within 1 kW for a motorcycle, and not given for a car.
 
+## ASTRA, Swiss type approvals: `open`
+
+- **What:** what makers declared of each version of a car or a motorcycle approved in Switzerland since 1995, from the
+  [open files](https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/4300-Datensaetze/) of the federal roads office.
+- **Terms:** the office lists these files as « frei verfügbar (OGD) » in its overview of vehicle data. Open government data may be
+  reused freely, free of charge, but for a duty by law to cite the source (federal law EMBAG, art. 10, par. 4). Read on 2026-12-29.
+- **Allowed:** free reuse, commercial or not. Cite ASTRA.
+- **Conditions of access:** none said. The files are written once a month and read once a month: 350 MB for the cars, 12 MB for the
+  motorcycles. They are read as they come, and only the lines of the makes wanted are kept.
+- **People:** none. A line is a version of a model: no owner, no plate, no vehicle.
+- **Limits:** an approval may run for years after the last sale: `year_from` and `year_to` are the approval's. The office is not
+  bound to check the data it opens. Not there: the tank, the discs' size, the older vehicles (their approvals are pictures, or a file apart).
+
 ## The sites a person lists
 
 `aqueduc site` reads no site of its own accord: this repository names none. Whoever runs it writes the site's file, with the

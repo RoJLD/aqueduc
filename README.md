@@ -137,6 +137,7 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 | ADEME, Car Labelling, one list a year | cars sold new in France, 2001 to 2015 (not 2002) | energy, power, gearbox, consumption, CO2; mass from 2012 |
 | ADEME, Car Labelling, today's list | cars sold new in France now | the same, with displacement and empty mass |
 | RDW, the Dutch register | cars, motorcycles, vans and trucks of any year | masses, displacement, cylinders, wheelbase, size, seats, top speed; a motorcycle's power |
+| ASTRA, the Swiss type approvals | cars and motorcycles approved in Switzerland since 1995 | torque and power with their speeds, tyres, brakes, gears, masses, sizes, seats, top speed |
 | FAA, the American civil aviation | some 390 types of aircraft, whatever the year; no helicopter | wingspan, length, height, masses at take-off and landing, approach speed, engines |
 | Wikipedia, in English | cars, motorcycles, vans, trucks, bicycles, boats and trains that have a page | what the page's infobox and its table by year give: torque, power, ratios, tyres, brakes, tank, masses, sizes, sails |
 
@@ -157,7 +158,11 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 - **Wikipedia's values are its contributors'**, under CC BY-SA 4.0: quote the page (`url` is the revision read) and pass on what you
   make of them under the same licence. `note` keeps what the page adds: the version (« S »), « rear wheel », « to be
   checked, says the page ». A page on a family of models is read for its versions: « SV650 » for the SV650S.
-- The torque, ratios, tyres, brakes and tank come from Wikipedia alone, and few pages have them all. A vehicle no source knows
+- **The Swiss approvals** give one record a version, with its approvals' numbers in `variant`. `year_from` and `year_to` are the
+  approval's, which may outlast the sales. The brakes are in the register's words, in French. A run that needs a kind's file reads the
+  whole of it, once for all its vehicles: 350 MB for the cars, some minutes, of which only the makes wanted are kept. That is once
+  a month, and the day a vehicle is added.
+- The ratios and the tank come from Wikipedia alone, and few pages have them. A vehicle no source knows
   is in `unknown` in the report.
 
 ## Whole lists

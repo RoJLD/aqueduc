@@ -12,10 +12,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__, feed, lists
-from .sources import carlab, faa, rdw, wikipedia
+from .sources import astra, carlab, faa, rdw, wikipedia
 from .sources.sheets import KINDS, TOPIC, Reader, Want, want
 
-ALL = (carlab.Yearly, carlab.Today, rdw.Register, faa.Types, wikipedia.Pages)
+ALL = (carlab.Yearly, carlab.Today, rdw.Register, astra.Approvals, faa.Types, wikipedia.Pages)
 MAX_REFS = 100
 STATE = "vehicles"
 
@@ -84,9 +84,10 @@ def run(root: Path, web, now: dt.datetime, *, extra: Sequence[str] = (), apps: b
     faults.update({ref: why for ref in wants if (why := wrong(ref))})
     good = [ref for ref in wants if ref not in faults]
     faults.update(dict.fromkeys(good[MAX_REFS:], f"more than {MAX_REFS} vehicles"))
-    state, reader = lists.known(root, STATE), Reader()
+    state, refs = lists.known(root, STATE), web.refs(good[:MAX_REFS])
+    reader = Reader([w for ref in refs if (w := want(ref))])
     records, kept, report = [], {}, {}
-    for ref in web.refs(good[:MAX_REFS]):
+    for ref in refs:
         report[ref] = {}
         for source in _sources(want(ref), reader, now, sources):
             former = state.get(source.NAME)
@@ -106,6 +107,6 @@ def failed(report: dict) -> bool:
 
 
 def replay(web, now: dt.datetime, refs: Sequence[str], sources=ALL) -> dict:
-    reader = Reader()
+    reader = Reader([w for ref in refs if (w := want(ref))])
     return lists.replay(web, now, [s.NAME for ref in refs for s in _sources(want(ref), reader, now, sources)],
                         [s for ref in refs for s in _sources(want(ref), reader, now, sources)])

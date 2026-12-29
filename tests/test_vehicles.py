@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from aqueduc import cli, feed, fiche, raw, vehicles, xls, xlsx
-from aqueduc.sources import carlab, faa, rdw
+from aqueduc.sources import astra, carlab, faa, rdw
 from aqueduc.sources.sheets import Want, number, sheet, value, want
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
@@ -130,9 +130,11 @@ class Web:
             {"ICAO_Code": "L172", "Manufacturer": "LAKE", "Model_FAA": "Lake 172", "Length_ft": 30}))])
         self.down, self.asked = {}, []
 
-    def __call__(self, url, contact=""):
+    def __call__(self, url, contact="", sift=None):
         if "wikipedia" in url:  # tests/test_wikipedia.py
             return b"{}"
+        if "astra" in url:  # tests/test_astra.py
+            return sift(io.BytesIO(";".join(astra.NEEDED).encode()))
         self.asked.append(url)
         for part, error in self.down.items():
             if part in url:
