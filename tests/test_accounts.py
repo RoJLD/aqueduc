@@ -24,9 +24,28 @@ def fact(val, filed="2026-02-10", accn="A-1", form="10-K", **period):
 
 def filings(*rows):
     """(day, number, form, whether it has figures)"""
-    keys = ("filingDate", "accessionNumber", "form", "isXBRL")
+    rows = [(*r, "2026-09-30", f"pond-{r[1]}.htm") for r in rows]
+    keys = ("filingDate", "accessionNumber", "form", "isXBRL", "reportDate", "primaryDocument")
     return {"name": "Pond Inc", "tickers": ["POND"], "phone": "555-0100",
             "filings": {"recent": {k: [r[i] for r in rows] for i, k in enumerate(keys)}}}
+
+
+def report(*facts, cik="0000000001", head=""):
+    """An invented report: (concept, context, unit, decimals, value)."""
+    def context(name, inside, who=cik):
+        return (f'<context id="{name}"><entity><identifier scheme="http://www.sec.gov/CIK">{who}</identifier>'
+                f'{inside}</context>')
+    quarter = "<startDate>2026-07-01</startDate><endDate>2026-09-30</endDate></period>"
+    said = "".join(f'<{c} contextRef="{x}" unitRef="{u}" decimals="{d}">{v}</{c}>' for c, x, u, d, v in facts)
+    return (f'{head}<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:us-gaap="http://fasb.org/us-gaap/2026" '
+            'xmlns:dei="http://xbrl.sec.gov/dei/2026" xmlns:own="http://pond.example/2026">'
+            + context("q", f"</entity><period>{quarter}")
+            + context("day", "</entity><period><instant>2026-09-30</instant></period>")
+            + context("branch", f"<segment><x/></segment></entity><period>{quarter}")
+            + context("other", f"</entity><period>{quarter}", "0000000009")
+            + '<unit id="usd"><measure>iso4217:USD</measure></unit><unit id="each"><divide><unitNumerator><measure>'
+              'iso4217:USD</measure></unitNumerator><unitDenominator><measure>xbrli:shares</measure></unitDenominator>'
+              f'</divide></unit>{said}</xbrl>').encode()
 
 
 class Web:
@@ -34,7 +53,7 @@ class Web:
         self.rules = {"us-gaap": {c: {"units": u} for c, u in (concepts or {"Assets": {"USD": [
             fact(7, end="2025-12-31")]}}).items()}}
         self.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-11-30", "B-1", "8-K", 1))
-        self.down, self.asked = {}, []
+        self.down, self.asked, self.reports = {}, [], {}
 
     def __call__(self, url, contact=""):
         self.asked.append((url, contact))
@@ -43,6 +62,10 @@ class Web:
                 raise error
         if "submissions" in url:
             return json.dumps(self.filings).encode()
+        if "Archives" in url:
+            if url not in self.reports:
+                raise raw.FetchError("www.sec.gov: HTTP 404")
+            return self.reports[url]
         return json.dumps({"entityName": "Pond Inc", "facts": self.rules}).encode()
 
 
@@ -97,6 +120,7 @@ def test_the_figures_are_downloaded_only_after_a_new_report(tmp_path):
     assert len(got) == 1 and said["companies"][POND]["new"] is False
     assert [("facts" in url) for url, _ in web.asked] == [False, True, False]
     web.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-12-01", "A-2", "10-Q", 1))
+    web.reports[url_of("A-2")] = report()
     assert go(tmp_path, web, now=NOW + 2 * DAY)[0]["companies"][POND]["new"] is True
 
 
@@ -105,7 +129,8 @@ def test_a_report_whose_figures_are_not_there_yet_is_asked_again(tmp_path):
     go(tmp_path, web)
     web.filings = filings(("2026-12-05", "A-2", "10-Q", 1))
     said, got = go(tmp_path, web)
-    assert "filed on 2026-12-05" in said["companies"][POND]["notes"][0] and len(got) == 1
+    note = said["companies"][POND]["notes"][0]
+    assert "filed on 2026-12-05" in note and "HTTP 404" in note and len(got) == 1
     assert not accounts.failed(said)
     asked = len(web.asked)
     web.rules["us-gaap"]["Assets"]["units"]["USD"].append(fact(8, "2026-12-05", "A-2", "10-Q", end="2026-09-30"))
@@ -113,6 +138,63 @@ def test_a_report_whose_figures_are_not_there_yet_is_asked_again(tmp_path):
     assert len(web.asked) == asked + 2 and len(got) == 2 and "notes" not in said["companies"][POND]
     go(tmp_path, web, now=NOW + 2 * DAY)
     assert len(web.asked) == asked + 3
+
+
+def url_of(number):
+    return f"https://www.sec.gov/Archives/edgar/data/1/{number.replace('-', '')}/pond-{number}_htm.xml"
+
+
+def test_every_report_the_collection_lacks_is_read_itself(tmp_path):
+    web = Web()
+    web.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-10-15", "A-2", "10-Q", 1),
+                          ("2026-11-01", "A-3", "10-Q", 1))
+    web.reports = {url_of("A-2"): report(("us-gaap:Assets", "day", "usd", "-6", "5")), url_of("A-3"): report(
+        ("us-gaap:Revenues", "q", "usd", "-8", "8100"), ("us-gaap:Revenues", "q", "usd", "-6", "8090"),
+        ("us-gaap:Revenues", "branch", "usd", "INF", "1"), ("us-gaap:Revenues", "other", "usd", "INF", "2"),
+        ("own:Revenues", "q", "usd", "INF", "3"), ("us-gaap:NetIncomeLoss", "q", "usd", "x", ""),
+        ("us-gaap:EarningsPerShareDiluted", "q", "each", "2", "-2.31"))}
+    said, got = go(tmp_path, web)
+    new = {(r["filing"], r["figure"]): r for r in got if r["filing"] != "A-1"}
+    assert {k: (r["value"], r["unit"], r["days"], r["filed"], r["form"]) for k, r in new.items()} == {
+        ("A-2", "assets"): (5, "USD", None, "2026-10-15", "10-Q"),
+        ("A-3", "revenue"): (8090, "USD", 92, "2026-11-01", "10-Q"),
+        ("A-3", "eps_diluted"): (-2.31, "USD/shares", 92, "2026-11-01", "10-Q")}
+    notes = said["companies"][POND]["notes"]
+    assert len(notes) == 2 and all("read in the report itself" in n for n in notes)
+    asked = len(web.asked)
+    go(tmp_path, web, now=NOW + DAY)
+    assert len(web.asked) == asked + 1  # read: nothing to ask again before the next report
+
+
+@pytest.mark.parametrize(("body", "why"), [
+    (report(head='<!DOCTYPE x [<!ENTITY a "b">]>'), "not a report"), (b"<html><p></html>", "ParseError")])
+def test_a_report_that_cannot_be_read_is_said_and_asked_again(tmp_path, body, why):
+    web = Web()
+    web.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-11-01", "A-3", "10-Q", 1))
+    web.reports = {url_of("A-3"): body}
+    said, got = go(tmp_path, web)
+    assert why in said["companies"][POND]["notes"][0] and len(got) == 1
+    web.filings["filings"]["recent"]["primaryDocument"][1] = "../x.htm"
+    assert "another kind" in go(tmp_path, web, now=NOW + DAY)[0]["companies"][POND]["notes"][0]
+
+
+def test_a_refusal_of_the_reports_does_not_stop_the_collection(tmp_path):
+    web = Web()
+    web.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-11-01", "A-3", "10-Q", 1))
+    web.down = {"www.sec.gov": raw.FetchError("www.sec.gov: HTTP 403", stop=True)}
+    said, got = go(tmp_path, web, (POND, LAKE))
+    assert {r["ref"] for r in got} == {POND, LAKE} and not accounts.failed(said)
+    assert sum("www.sec.gov" in url for url, _ in web.asked) == 1
+
+
+def test_older_reports_are_counted(tmp_path, monkeypatch):
+    monkeypatch.setattr(sec, "MAX_REPORTS", 1)
+    web = Web()
+    web.filings = filings(("2026-02-10", "A-1", "10-K", 1), ("2026-08-01", "A-2", "10-Q", 1),
+                          ("2026-11-01", "A-3", "10-Q", 1))
+    web.reports = {url_of("A-3"): report()}
+    notes = go(tmp_path, web)[0]["companies"][POND]["notes"]
+    assert "holds none" in notes[0] and notes[1].startswith("1 older reports")
 
 
 def test_a_number_without_a_listed_title_is_said(tmp_path):

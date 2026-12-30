@@ -141,7 +141,8 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 ## SEC, EDGAR: `open`
 
 - **What:** the figures that companies listed in the United States file in their annual and quarterly reports, from the SEC's
-  [data addresses](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`data.sec.gov`).
+  [data addresses](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`data.sec.gov`), and from the
+  report itself (`www.sec.gov/Archives`) when they lack it.
 - **Terms:** its [notice on reuse](https://www.sec.gov/about/privacy-information) and its
   [questions for developers](https://www.sec.gov/about/webmaster-frequently-asked-questions), read on 2026-12-28: EDGAR's public
   filings « are free to access and reuse ».
