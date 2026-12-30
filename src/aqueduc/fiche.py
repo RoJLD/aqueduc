@@ -7,6 +7,7 @@
     lists = ["dechets/sites"]
     accounts = ["sec:0000000000"]    # listed companies, by their SEC number
     vehicles = ["car:ford/mondeo/2007"]
+    photos = ["Ford Mondeo Mk III"]  # categories of Wikimedia Commons
     apps = false                     # true: also what the apps of the folder ask for
     keep_raw_days = 30               # without it, every raw copy is kept
     folder = "/full/path"            # without it, the one HUB_DATA names
@@ -24,17 +25,18 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import accounts, feed, lists, vehicles
+from . import accounts, feed, lists, photos, vehicles
 from . import run as prices
 from .raw import prune
 from .sources import ALL, sec, stooq
 
 VERSION = 1
-HELD = ("prices", "accounts", "vehicles")
+HELD = ("prices", "accounts", "vehicles", "photos")
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "apps", "folder", "keep_raw_days")
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "photos", "apps", "folder",
+        "keep_raw_days")
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,7 @@ class Fiche:
     folder: str | None = None
     vehicles: tuple[str, ...] = ()
     keep_raw_days: int | None = None
+    photos: tuple[str, ...] = ()
 
     @property
     def rights(self) -> tuple[str, ...]:
@@ -103,6 +106,8 @@ def parse(text: str) -> Fiche:
     wrong += [why for ref in companies if (why := accounts.wrong(ref))]
     models = _strings(raw, "vehicles", wrong)
     wrong += [why for ref in models if (why := vehicles.wrong(ref))]
+    categories = _strings(raw, "photos", wrong)
+    wrong += [why for c in categories if (why := photos.wrong(c))]
     wrong += [f"lists: no list on {t!r}, there are {', '.join(lists.TOPICS)}" for t in topics if t not in lists.TOPICS]
     if len(refs) > prices.MAX_REFS:
         wrong.append(f"prices: more than {prices.MAX_REFS}")
@@ -110,11 +115,13 @@ def parse(text: str) -> Fiche:
         wrong.append(f"accounts: more than {accounts.MAX_REFS}")
     if len(models) > vehicles.MAX_REFS:
         wrong.append(f"vehicles: more than {vehicles.MAX_REFS}")
-    if not wrong and not (refs or topics or companies or models or apps):
-        wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles or apps")
+    if len(categories) > photos.MAX_CATEGORIES:
+        wrong.append(f"photos: more than {photos.MAX_CATEGORIES}")
+    if not wrong and not (refs or topics or companies or models or categories or apps):
+        wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles, photos or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days)
+    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days, categories)
 
 
 def load(path: Path) -> Fiche:
@@ -139,7 +146,7 @@ def _holder(root: Path) -> Path:
 
 
 def _held(root: Path) -> dict[str, str]:
-    """What this folder's feeds hold (prices, accounts, vehicles), and the fiche each comes from.
+    """What this folder's feeds hold (prices, accounts, vehicles, photos), and the fiche each comes from.
 
     A feed is written whole: two fiches would erase each other's.
     """
@@ -170,7 +177,7 @@ def _models(fiche: Fiche, root: Path) -> list[str]:
 
 def _asks(fiche: Fiche, root: Path) -> list[str]:
     """Which of the feeds that are written whole this fiche fills."""
-    asks = (fiche.asks_prices, _companies(fiche, root), _models(fiche, root))
+    asks = (fiche.asks_prices, _companies(fiche, root), _models(fiche, root), fiche.photos)
     return [what for what, asked in zip(HELD, asks, strict=True) if asked]
 
 
@@ -194,7 +201,7 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     """What a run would ask for and write. Nothing is asked, nothing is written."""
     _check_folder(fiche, root)
     out: dict = {"fiche": fiche.name, "usage": fiche.usage, "folder": str(root), "prices": {}, "lists": {},
-                 "accounts": [], "vehicles": [], "writes": [], "notes": []}
+                 "accounts": [], "vehicles": [], "photos": list(fiche.photos), "writes": [], "notes": []}
     topics = list(fiche.lists)
     if fiche.asks_prices:
         refs = _wanted(fiche, root)
@@ -216,6 +223,8 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     if models := _models(fiche, root):
         out["vehicles"] = models
         topics.append(vehicles.TOPIC)
+    if fiche.photos:
+        topics.append(photos.TOPIC)
     known = lists.known(root)
     for s in (s for s in lists.ALL if s.TOPIC in fiche.lists):
         last = known[s.NAME] if isinstance(known.get(s.NAME), dict) else {}
@@ -248,6 +257,10 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
     if "vehicles" in asks:
         said["vehicles"] = vehicles.run(root, live(now), now, extra=fiche.vehicles, apps=fiche.apps)
         good = good and not vehicles.failed(said["vehicles"])
+        now += dt.timedelta(seconds=1)
+    if "photos" in asks:
+        said["photos"] = photos.run(root, live(now), now, fiche.photos)
+        good = good and not photos.failed(said["photos"])
         now += dt.timedelta(seconds=1)
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
