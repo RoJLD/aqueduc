@@ -31,6 +31,7 @@ LONG = 500  # characters
 TYPES = ("image/jpeg", "image/png")
 # Free for any use, once the author and the licence are quoted. The other licences are left out, not judged.
 FREE = re.compile(r"CC BY(?:-SA)? \d\.\d(?: [a-z]{2,8})?|CC0|Public domain", re.I)
+DEED = re.compile(r"(?:https?:)?//(?:www\.)?creativecommons\.org/((?:licenses|publicdomain)/[a-z0-9./-]{1,60})", re.I)
 NAME = re.compile(r"[^\[\]{}|#<>\x00-\x1f_:]{1,200}")
 
 
@@ -46,6 +47,12 @@ def _text(meta: dict, key: str) -> str:
     raw = (meta.get(key) or {}).get("value")
     plain = html.unescape(re.sub(r"<[^>]*>", " ", raw)) if isinstance(raw, str) else ""
     return " ".join(plain.split())[:LONG]
+
+
+def _deed(meta: dict) -> str | None:
+    """The licence's own page, or None. Anyone may write this value: no other site and no other scheme goes through."""
+    found = DEED.fullmatch(_text(meta, "LicenseUrl"))
+    return f"https://creativecommons.org/{found[1]}" if found else None
 
 
 class Category:
@@ -98,7 +105,7 @@ class Category:
         return {"record_id": f"{entity}@{event}", "entity_id": entity, "source_family": "photo", "event_time": event,
                 "available_time": feed.stamp(known), "source": SOURCE, "usage": self.USAGE, "ref": self.NAME,
                 "category": self.category, "title": title, "author": author, "licence": licence,
-                "licence_url": _text(meta, "LicenseUrl") or None,
+                "licence_url": _deed(meta),
                 "description": _text(meta, "ImageDescription") or None,
                 "taken": _text(meta, "DateTimeOriginal") or None, "url": info["descriptionurl"], "file": info["url"],
                 "width": info["width"], "height": info["height"], "sha1": info["sha1"],

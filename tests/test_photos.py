@@ -14,9 +14,12 @@ HERON = "Pond Heron Mk II (Post Facelift)"
 FICHE = 'fiche = 1\nname = "pond"\nusage = "company"\nphotos = ["' + HERON + '"]\n'
 
 
-def photo(name, licence="CC BY-SA 4.0", author='<a href="//x">A. Wren</a>', mime="image/jpeg", **more):
+DEED = "https://creativecommons.org/licenses/by-sa/4.0"
+
+
+def photo(name, licence="CC BY-SA 4.0", author='<a href="//x">A. Wren</a>', mime="image/jpeg", deed=DEED, **more):
     meta = {"LicenseShortName": licence, "Artist": author, "ImageDescription": "A  <b>heron</b> &amp; its\n nest",
-            "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"}
+            "LicenseUrl": deed}
     return {"title": f"File:{name}.jpg", "imageinfo": [{
         "timestamp": "2020-05-01T10:00:00Z", "url": f"https://up.example/{name}.jpg", "width": 4000, "height": 3000,
         "descriptionurl": f"https://commons.example/File:{name}.jpg", "mime": mime, "sha1": f"5a{name}",
@@ -80,6 +83,16 @@ def test_what_is_not_surely_free_or_names_nobody_is_left_out(tmp_path, left):
 def test_the_free_licences(tmp_path, licence):
     run(tmp_path, Web(answer(photo("a", licence))))
     assert held(tmp_path)[0]["licence"] == licence
+
+
+@pytest.mark.parametrize(("deed", "kept"), [
+    (DEED, DEED), ("http://www.creativecommons.org/licenses/by-sa/4.0", DEED), (None, None),
+    ("javascript:alert(1)//creativecommons.org/licenses/by-sa/4.0", None),
+    ("https://evil.example/licenses/by/4.0", None),
+    ("https://creativecommons.org.evil.example/licenses/by/4.0", None), (DEED + '" onclick="x', None)])
+def test_only_the_licences_own_page_is_kept(tmp_path, deed, kept):
+    run(tmp_path, Web(answer(photo("a", deed=deed))))
+    assert held(tmp_path)[0]["licence_url"] == kept
 
 
 def test_a_category_is_read_once_a_week_and_a_refusal_leaves_what_was_there(tmp_path):
