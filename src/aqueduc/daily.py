@@ -21,7 +21,7 @@ from xml.sax.saxutils import escape
 from . import feed, fiche
 
 AT = "20:00"
-GROUPS = ("companies", "vehicles", "lists")  # names of the reports' own, not of what is collected
+GROUPS = ("companies", "vehicles", "categories", "lists")  # names of the reports' own, not of what is collected
 HOUR = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 Call = Callable[[list[str]], tuple[int, str]]
 
