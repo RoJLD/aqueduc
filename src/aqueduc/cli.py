@@ -13,7 +13,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import accounts, crawl, daily, feed, fiche, files, lists, maps, site, torrent, vehicles
+from . import accounts, crawl, daily, feed, fiche, files, lists, maps, photos, site, torrent, vehicles
 from .engine import QBittorrent
 from .raw import FetchError, Live, Replay
 from .run import TOPIC, collect, run
@@ -36,6 +36,8 @@ def _replay(root, name: str) -> dict:
         return accounts.replay(web, now, companies)
     if models := [r for r in web.refs([]) if vehicles.want(r)]:
         return vehicles.replay(web, now, models)
+    if pictures := [r for r in web.refs([]) if r.startswith(photos.PREFIX)]:
+        return photos.replay(web, now, pictures)
     names = [r for r in web.refs([]) if ":" not in r]  # a list is named whole, a price by its reference
     if names:
         return lists.replay(web, now, names)

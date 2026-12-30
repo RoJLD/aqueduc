@@ -221,6 +221,20 @@ agreement or being its author, there is no right, and no file. A commercial use 
   are years; other tables and the text are not. The French infoboxes give bare figures: the power is read in French horsepower, and
   the torque in Nm or m·kg, whichever agrees with the power; when neither does, it is left out.
 
+## Wikimedia Commons: `open`
+
+- **What:** the photos of a category, through its [API](https://www.mediawiki.org/wiki/API:Main_page) (`commons.wikimedia.org`), made for
+  programs: author, licence, size and addresses. The photos themselves are not downloaded.
+- **Terms:** each photo has its own licence, and Commons takes only those that allow any use
+  ([its rule](https://commons.wikimedia.org/wiki/Commons:Licensing)). Aqueduc keeps CC BY, CC BY-SA, CC0 and the public domain.
+- **Allowed:** free reuse, commercial or not.
+- **Conditions:** the author, the licence and a link are quoted with the photo, a change is said, and what is made from a photo under
+  CC BY-SA is shared under the same licence. The author's name is kept for that alone.
+- **Conditions of access:** one request for 50 photos, five seconds apart, once a week a category, and no other in a category once one is
+  refused.
+- **Limits:** anyone may send a photo and file it in a category: its subject, year and place are what the author says. The licence does not
+  cover the marks, the persons and the works that are seen on it.
+
 ## Not found
 
 For vehicles, on 2026-12-28:
