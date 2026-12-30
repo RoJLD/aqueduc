@@ -11,4 +11,5 @@ apps = true
 keep_raw_days = 30          # the sources' answers as they came; without it they are all kept
 # folder = 'C:\full\path'    # needed by the task; between single quotes, as a path of Windows holds \
 # sites = ["my-docs"]          # sites of etl/sites, read last and within an hour
+# maps = ["jezero"]            # pieces of planets of etl/maps
 # sounds = ["..."]             # categories of Wikimedia Commons; so are photos, videos and documents

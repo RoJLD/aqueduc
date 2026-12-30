@@ -10,7 +10,7 @@ from array import array
 
 import pytest
 
-from aqueduc import cli, feed, maps, tiff
+from aqueduc import cli, daily, feed, fiche, maps, tiff
 from aqueduc.raw import FetchError
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
@@ -349,3 +349,44 @@ def test_many_parts_come_back_in_order_and_a_fault_stops_them():
     served.trouble = [404] * 90
     with pytest.raises(FetchError, match="404"):
         list(link.read(parts))
+
+
+# The maps of a fiche, read by its daily pass.
+
+def passing(root, monkeypatch, served, usage="company", names=("hill",)):
+    real = maps.run
+    monkeypatch.setattr(maps, "run", lambda *a: real(*a, remote=served))
+    f = fiche.parse(f'fiche = 1\nname = "pond"\nusage = "{usage}"\nmaps = {json.dumps(list(names))}\n')
+    return fiche.run(f, root, None, NOW, {})
+
+
+def test_a_fiche_cuts_its_maps_and_a_fault_leaves_the_others(tmp_path, monkeypatch):
+    ask(tmp_path)
+    said, good = passing(tmp_path, monkeypatch, host().remote, names=("absent", "hill"))
+    assert not good and "no map absent" in said["maps"]["absent"]["fault"] and said["maps"]["hill"]["new"]
+    assert (tmp_path / "etl/shared/open/cartes/hill/carte.json").is_file()
+    assert list(daily._faults(said["maps"])) == ["absent"]
+
+
+def test_a_good_pass_over_a_map(tmp_path, monkeypatch):
+    ask(tmp_path)
+    assert passing(tmp_path, monkeypatch, host().remote)[1]
+
+
+def test_a_company_never_reads_a_personal_map(tmp_path, monkeypatch):
+    ask(tmp_path, usage="personal")
+    served = host()
+    said, good = passing(tmp_path, monkeypatch, served.remote)
+    assert not good and "personal use alone" in said["maps"]["hill"]["fault"] and not served.asked
+
+
+def test_a_preview_shows_the_maps_and_writes_nothing(tmp_path):
+    ask(tmp_path)
+    f = fiche.parse('fiche = 1\nname = "pond"\nusage = "company"\nmaps = ["hill", "absent"]\n')
+    seen = fiche.preview(f, tmp_path, {})["maps"]
+    assert seen["hill"]["max_mb"] == 5 and "fault" in seen["absent"] and not (tmp_path / "etl/shared").exists()
+
+
+def test_a_wrong_name_of_map_is_refused():
+    with pytest.raises(feed.SetupError, match="maps: '../x' is not the name"):
+        fiche.parse('fiche = 1\nname = "pond"\nusage = "personal"\nmaps = ["../x"]\n')

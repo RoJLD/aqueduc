@@ -55,6 +55,7 @@ vehicles = ["car:ford/mondeo/2007"]      # kind:make/model/year
 photos = ["Ford Mondeo Mk III"]          # categories of Wikimedia Commons
 sounds = []                              # the same, and so are videos = [] and documents = []
 sites = ["my-docs"]                      # files of etl/sites, each with the right its site is read by
+maps = ["jezero"]                        # files of etl/maps, each a piece of a planet
 apps = false                             # true: also what the apps of the folder ask for
 keep_raw_days = 30                       # without it, every raw copy is kept
 folder = "/full/path"                    # without it, the one HUB_DATA names
@@ -265,7 +266,9 @@ aqueduc maps                                         # every file of etl/maps; o
   parts of a file. Any other says why it is refused.
 - Nothing is read again until the publisher changes a file or you change what you ask. A piece with a hole, or one that fails,
   leaves the former one in place; a square that says `holes = true` keeps its holes, as NaN in the relief and black in the picture. `max_mb` limits what is read of each file.
-- A replay does not cover the maps, and `aqueduc daily` does not read them.
+- **In a fiche**, `maps = ["jezero"]` has them read by `aqueduc run` and `aqueduc daily` too, before the sites. A `company` fiche
+  refuses a `personal` map. A map with a fault leaves the others.
+- A replay does not cover the maps.
 
 ## The pages of a site
 
