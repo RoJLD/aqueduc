@@ -141,7 +141,8 @@ the apps listed in [COMMERCIAL-USE.md](../COMMERCIAL-USE.md).
 ## SEC, EDGAR: `open`
 
 - **What:** the figures that companies listed in the United States file in their annual and quarterly reports, from the SEC's
-  [data addresses](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`data.sec.gov`).
+  [data addresses](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) (`data.sec.gov`), and from the
+  report itself (`www.sec.gov/Archives`) when they lack it.
 - **Terms:** its [notice on reuse](https://www.sec.gov/about/privacy-information) and its
   [questions for developers](https://www.sec.gov/about/webmaster-frequently-asked-questions), read on 2026-12-28: EDGAR's public
   filings « are free to access and reuse ».
@@ -261,3 +262,14 @@ On 2026-12-26:
 - Zurich, Copenhagen: no free official source found that a program may read.
 - Tiingo's free plan forbids keeping its data, which the feed does. Not used.
 - A source of closes whose terms clearly allow a company's use: none found.
+
+## USGS Astrogeology, Mars 2020 maps of Jezero crater: `open`
+
+- **What:** the [relief](https://astrogeology.usgs.gov/search/map/mars_2020_terrain_relative_navigation_hirise_dtm_mosaic), one
+  metre a pixel, and the [picture](https://astrogeology.usgs.gov/search/map/Mars/Mars2020/JEZ_hirise_soc_006_orthoMosaic_25cm_Eqc_latTs0_lon0_first),
+  25 cm a pixel, made from the images of HiRISE for the landing of Perseverance.
+- **Terms:** those two pages, read on 2026-12-29: access constraints « None », use constraints « Please cite authors ». They
+  name no licence.
+- **To show:** « NASA/JPL/University of Arizona/USGS », and the works the pages cite: Fergason et al. (2020), LPSC 51;
+  McEwen et al. (2007), JGR 112, E05S04.
+- **In the feed:** pieces of the maps, resampled: `carte.json` says from which file and at which step.

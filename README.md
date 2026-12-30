@@ -4,9 +4,10 @@ One collection of public data for the apps that delegate theirs. An app keeps it
 Aqueduc's file first, and it takes over again for whatever that file lacks. An app in Python can also
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
-Five families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
-the [characteristics of vehicles](#characteristics-of-vehicles), [photos, sounds, videos and documents](#photos-sounds-videos-and-documents) with their credits, [whole lists](#whole-lists), on waste and on road haulage, and
-[the pages of a site](#the-pages-of-a-site) you have the right to read.
+Seven families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
+the [characteristics of vehicles](#characteristics-of-vehicles), [photos, sounds, videos and documents](#photos-sounds-videos-and-documents)
+with their credits, [whole lists](#whole-lists), on waste and on road haulage, [the pages of a site](#the-pages-of-a-site) you have
+the right to read, and [pieces of a planet](#pieces-of-a-planet).
 
 The prices:
 
@@ -32,6 +33,7 @@ aqueduc run       # collect the prices once, write the feeds
 aqueduc accounts  # read the accounts of the companies the apps want
 aqueduc vehicles  # read the characteristics of the vehicles the apps want
 aqueduc lists     # check the whole lists, download what changed
+aqueduc maps      # cut the pieces of planets asked for in etl/maps
 aqueduc replay 20261205T060000Z    # read a former run again without the network; writes nothing
 ```
 
@@ -123,8 +125,9 @@ aqueduc accounts                   # the companies the apps want; a fiche names 
   shares of a company with several classes): free cash flow, net debt and margins are the app's to work out. A company under international rules (IFRS) has a fault.
 - One small request a company tells whether it filed something new; its figures are downloaded only then. A company that
   fails keeps its last records for seven days.
-- The SEC sometimes lists a report without giving its figures. `notes` in the report then says so, with the date of the
-  report, and the company is read again at each run until they come. It also says when a number has no listed title any more.
+- The SEC's collection of figures sometimes lacks a report. It is then read itself, on `www.sec.gov`: its figures for the company
+  as a whole, not those of a branch or a subsidiary. `notes` names each one; one that cannot be read is asked again at each
+  run. `notes` also says when a number has no listed title any more.
 - `revenue` may change `concept` from one period to another: compare two periods of the same one.
 
 ## Characteristics of vehicles
@@ -241,6 +244,28 @@ aqueduc lists                  # every topic; or name them: aqueduc lists dechet
 - Two permits may bear one number: the second is `...-2`.
 - The raw copies take about 75 MB for each month's permits and 8 MB each time the sites change, and 20 MB a week for the three
   weekly lists.
+
+## Pieces of a planet
+
+A map of a planet is a file of several gigabytes. `aqueduc maps` reads only the parts of it that a piece needs, and gives its
+relief and its picture at their true size.
+
+```sh
+cp examples/maps/jezero.toml "$HUB_DATA/etl/maps/"    # one square kilometre of Mars, and 16 km around it
+aqueduc maps                                         # every file of etl/maps; or name them: aqueduc maps jezero
+```
+
+- `etl/shared/<usage>/cartes/<name>/` then holds `carte.json` (what was asked, the source, its terms, the edition of each file, the
+  lowest and highest points, the SHA-256 of each piece) and one relief and its images for each square.
+- **Relief** (`.f32`): heights in metres, 32-bit little-endian numbers, row by row from the north-west corner, `side` by `side`.
+  Between the measures of the map, the four nearest are weighed. **Picture** (`.png`): in grey, the nearest dot of the map.
+- **Metres are metres on the ground**: these maps stretch the east-west distances away from the equator, and it is undone here.
+  A step finer than the map adds no detail.
+- The maps read are GeoTIFFs of one band, on an equirectangular grid, uncompressed or deflate, at an https address that serves
+  parts of a file. Any other says why it is refused.
+- Nothing is read again until the publisher changes a file or you change what you ask. A piece with a hole, or one that fails,
+  leaves the former one in place; a square that says `holes = true` keeps its holes, as NaN in the relief and black in the picture. `max_mb` limits what is read of each file.
+- A replay does not cover the maps, and `aqueduc daily` does not read them.
 
 ## The pages of a site
 
