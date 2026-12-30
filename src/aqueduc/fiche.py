@@ -9,6 +9,7 @@
     vehicles = ["car:ford/mondeo/2007"]
     photos = ["Ford Mondeo Mk III"]  # categories of Wikimedia Commons; so are sounds, videos and documents
     sites = ["my-docs"]              # files of etl/sites, each with the right its site is read by
+    maps = ["jezero"]                # files of etl/maps, each a piece of a planet
     apps = false                     # true: also what the apps of the folder ask for
     keep_raw_days = 30               # without it, every raw copy is kept
     folder = "/full/path"            # without it, the one HUB_DATA names
@@ -26,7 +27,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import accounts, commons, crawl, feed, lists, site, vehicles
+from . import accounts, commons, crawl, feed, lists, maps, site, vehicles
 from . import run as prices
 from .raw import prune
 from .sources import ALL, sec, stooq
@@ -38,7 +39,7 @@ SITES_TIME = dt.timedelta(hours=1)  # for all the sites of a pass: the next one 
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", *MEDIA, "sites", "apps",
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", *MEDIA, "sites", "maps", "apps",
         "folder", "keep_raw_days")
 
 
@@ -58,6 +59,7 @@ class Fiche:
     videos: tuple[str, ...] = ()
     documents: tuple[str, ...] = ()
     sites: tuple[str, ...] = ()
+    maps: tuple[str, ...] = ()
 
     @property
     def rights(self) -> tuple[str, ...]:
@@ -118,6 +120,9 @@ def parse(text: str) -> Fiche:
     sites = _strings(raw, "sites", wrong)
     wrong += [f"sites: {s!r} is not the name of a file of etl/sites, without .toml" for s in sites
               if not site.NAME.match(s)]
+    pieces = _strings(raw, "maps", wrong)
+    wrong += [f"maps: {m!r} is not the name of a file of etl/maps, without .toml" for m in pieces
+              if not maps.NAME.match(m)]
     wrong += [f"lists: no list on {t!r}, there are {', '.join(lists.TOPICS)}" for t in topics if t not in lists.TOPICS]
     if len(refs) > prices.MAX_REFS:
         wrong.append(f"prices: more than {prices.MAX_REFS}")
@@ -127,12 +132,13 @@ def parse(text: str) -> Fiche:
         wrong.append(f"vehicles: more than {vehicles.MAX_REFS}")
     wrong += [f"{name}: more than {commons.MAX_CATEGORIES}" for name, categories in media.items()
               if len(categories) > commons.MAX_CATEGORIES]
-    if not wrong and not (refs or topics or companies or models or any(media.values()) or sites or apps):
+    if not wrong and not (refs or topics or companies or models or any(media.values()) or sites or pieces
+                          or apps):
         wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles, "
-                     f"{', '.join(MEDIA)}, sites or apps")
+                     f"{', '.join(MEDIA)}, sites, maps or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days, sites=sites, **media)
+    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days, sites=sites, maps=pieces, **media)
 
 
 def load(path: Path) -> Fiche:
@@ -198,6 +204,26 @@ def _site(fiche: Fiche, root: Path, name: str) -> site.Site:
     return one
 
 
+def _map(fiche: Fiche, root: Path, name: str) -> dict:
+    """A map this fiche may read: SetupError when its file is wrong, or for another use than the fiche's."""
+    want = maps.load(root, name)
+    if want["usage"] not in fiche.rights:
+        raise feed.SetupError("it is for personal use alone, a company may not collect it")
+    return want
+
+
+def _read_maps(fiche: Fiche, root: Path, now: dt.datetime) -> dict:
+    """Each piece, cut again only when its maps or its file changed. One whose file is wrong leaves the others."""
+    said = {}
+    for name in fiche.maps:
+        try:
+            _map(fiche, root, name)
+            said[name] = maps.run(root, name, now)
+        except feed.SetupError as e:
+            said[name] = {"map": name, "new": False, "fault": str(e)}
+    return said
+
+
 def _read_sites(fiche: Fiche, root: Path, now: dt.datetime, clock: Callable[[], dt.datetime]) -> dict:
     """One reading of each site, one after the other. One whose file is wrong leaves the others."""
     said, end = {}, clock() + SITES_TIME
@@ -240,7 +266,7 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     _check_folder(fiche, root)
     out: dict = {"fiche": fiche.name, "usage": fiche.usage, "folder": str(root), "prices": {}, "lists": {},
                  "accounts": [], "vehicles": [], **{k.name: _categories(fiche, root, k) for k in commons.KINDS},
-                 "sites": {}, "writes": [], "notes": []}
+                 "sites": {}, "maps": {}, "writes": [], "notes": []}
     topics = list(fiche.lists)
     if fiche.asks_prices:
         refs = _wanted(fiche, root)
@@ -268,6 +294,13 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
             out["sites"][name] = crawl.preview(root, _site(fiche, root, name), dt.datetime.now(dt.UTC))
         except feed.SetupError as e:
             out["sites"][name] = {"site": name, "fault": str(e)}
+    for name in fiche.maps:
+        try:
+            want = _map(fiche, root, name)
+            out["maps"][name] = {"source": want["source"], "usage": want["usage"], "max_mb": want["max_mb"],
+                                 "writes": str(root / feed.OWNER / "shared" / want["usage"] / maps.TOPIC / name)}
+        except feed.SetupError as e:
+            out["maps"][name] = {"fault": str(e)}
     known = lists.known(root)
     for s in (s for s in lists.ALL if s.TOPIC in fiche.lists):
         last = known[s.NAME] if isinstance(known.get(s.NAME), dict) else {}
@@ -309,6 +342,9 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
         good = good and not any("fault" in x for x in said["lists"]["lists"].values())
+    if fiche.maps:
+        said["maps"] = _read_maps(fiche, root, now)
+        good = good and not any("fault" in x for x in said["maps"].values())
     if fiche.sites:
         said["sites"] = _read_sites(fiche, root, now, clock)
         good = good and not any("fault" in x for x in said["sites"].values())
