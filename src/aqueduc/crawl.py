@@ -111,8 +111,9 @@ def _dated(raw: str, known: dt.datetime) -> dt.datetime:
 
 class _Reading:
     def __init__(self, root: Path, site: Site, now: dt.datetime, ask: Ask, clock: Callable[[], dt.datetime],
-                 sleep: Callable[[float], None]) -> None:
+                 sleep: Callable[[float], None], end: dt.datetime | None = None) -> None:
         self.root, self.site, self.now, self.clock, self.sleep, self._ask = root, site, now, clock, sleep, ask
+        self.end = end
         self.run = now.strftime("%Y%m%dT%H%M%SZ")
         self.dir = root / feed.OWNER / "web" / site.name
         self.agent = f"{robots.AGENT}/{__version__}" + (f" ({site.contact})" if site.contact else "")
@@ -240,6 +241,8 @@ class _Reading:
         room = self.site.max_mb * 1_000_000 - self.bytes
         if self.asked >= self.site.max_pages or room <= 0:
             raise Stop("the limit of this run is reached, the next one goes on", fault=False)
+        if self.end and self.clock() >= self.end:
+            raise Stop("the time of this pass is over, the next one goes on", fault=False)
         more, known = {}, (("If-None-Match", "etag"), ("If-Modified-Since", "modified"))
         if entry.get("sha256") and self._place(entry["sha256"]).is_file():
             more = {h: entry[k] for h, k in known if entry.get(k)}
@@ -349,14 +352,14 @@ def withdraw(root: Path, site: Site, now: dt.datetime) -> None:
 
 def run(root: Path, site: Site, now: dt.datetime, ask: Ask = http_ask,
         clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
-        sleep: Callable[[float], None] = time.sleep) -> dict:
-    """One reading, and its report. ``fault`` in it: why the reading ended before its end."""
+        sleep: Callable[[float], None] = time.sleep, end: dt.datetime | None = None) -> dict:
+    """One reading, and its report. ``fault`` in it: why the reading ended before its end. ``end``: no page after it."""
     if site.over(now.date()):
         withdraw(root, site, now)
         return {"site": site.name, "asked": 0, "kept": 0, "fault": f"the right to read it ended on "
                 f"{site.basis['until']}: nothing is asked, its feed is emptied"}
     document = site.document_sha256()
-    r = _Reading(root, site, now, ask, clock, sleep)
+    r = _Reading(root, site, now, ask, clock, sleep, end)
     if r.wait_until and now < feed.instant(r.wait_until):
         return {"site": site.name, "asked": 0, "kept": r.held(), "fault": f"it refused: not before {r.wait_until}"}
     r.wait_until = None

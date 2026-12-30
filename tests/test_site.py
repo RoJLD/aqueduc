@@ -11,7 +11,7 @@ import threading
 
 import pytest
 
-from aqueduc import cli, crawl, feed, page, robots, site
+from aqueduc import cli, crawl, daily, feed, fiche, page, robots, site
 from aqueduc.raw import FetchError
 
 NOW = dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.UTC)
@@ -434,3 +434,61 @@ def test_http_is_for_this_computer_alone_and_a_dead_address_is_a_fault():
     for url in ("http://docs.example/", "ftp://127.0.0.1/", "http://127.0.0.1:1/"):
         with pytest.raises(FetchError):
             crawl.http_ask(url, {}, 10, lambda kind: True)
+
+
+# The sites of a fiche, read by its daily pass.
+
+def listed(root, text, name="docs"):
+    path = root / f"etl/sites/{name}.toml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def passing(root, monkeypatch, web, usage="personal", sites=("docs",), times=None):
+    """One daily pass over these sites; ``times``: what the clock says, one after the other, then its last."""
+    left = list(times or [NOW])
+    real = crawl.run
+    monkeypatch.setattr(crawl, "run", lambda *a, **k: real(*a, ask=web, sleep=lambda _: None, **k))
+    f = fiche.parse(f'fiche = 1\nname = "pond"\nusage = "{usage}"\nsites = {json.dumps(list(sites))}\n')
+    return fiche.run(f, root, None, NOW, {}, clock=lambda: left.pop(0) if len(left) > 1 else left[0])
+
+
+def test_a_fiche_reads_its_sites(tmp_path, monkeypatch):
+    listed(tmp_path, toml())
+    said, good = passing(tmp_path, monkeypatch, Site())
+    assert good and said["sites"]["docs"]["kept"] == 2 and "/guide/" in records(tmp_path)
+
+
+def test_a_site_with_a_fault_leaves_the_others_and_the_daily_report_names_it(tmp_path, monkeypatch):
+    listed(tmp_path, toml())
+    said, good = passing(tmp_path, monkeypatch, Site(), sites=("absent", "docs"))
+    assert not good and "not on the list" in said["sites"]["absent"]["fault"] and said["sites"]["docs"]["kept"] == 2
+    assert list(daily._faults(said["sites"])) == ["absent"]
+
+
+def test_a_company_never_reads_a_personal_site(tmp_path, monkeypatch):
+    listed(tmp_path, toml())
+    web = Site()
+    said, good = passing(tmp_path, monkeypatch, web, usage="company")
+    assert not good and "personal use alone" in said["sites"]["docs"]["fault"] and not web.asked
+
+
+def test_a_pass_ends_in_time_and_the_next_one_goes_on(tmp_path, monkeypatch):
+    listed(tmp_path, toml())
+    listed(tmp_path, toml(name="more"), "more")
+    late = NOW + fiche.SITES_TIME
+    said, good = passing(tmp_path, monkeypatch, Site(), sites=("docs", "more"), times=[NOW, NOW, late])
+    assert good and "time of this pass" in said["sites"]["docs"]["note"] and said["sites"]["more"]["asked"] == 0
+
+
+def test_a_preview_shows_the_sites_and_asks_nothing(tmp_path):
+    listed(tmp_path, toml())
+    f = fiche.parse('fiche = 1\nname = "pond"\nusage = "personal"\nsites = ["docs", "absent"]\n')
+    seen = fiche.preview(f, tmp_path, {})["sites"]
+    assert seen["docs"]["address"] == HOST and "fault" in seen["absent"]
+    assert not (tmp_path / "etl/web").exists()
+
+
+def test_a_wrong_name_of_site_is_refused():
+    with pytest.raises(feed.SetupError, match="sites: '../x' is not the name"):
+        fiche.parse('fiche = 1\nname = "pond"\nusage = "personal"\nsites = ["../x"]\n')

@@ -223,17 +223,27 @@ agreement or being its author, there is no right, and no file. A commercial use 
 
 ## Wikimedia Commons: `open`
 
-- **What:** the photos of a category, through its [API](https://www.mediawiki.org/wiki/API:Main_page) (`commons.wikimedia.org`), made for
-  programs: author, licence, size and addresses. The photos themselves are not downloaded.
-- **Terms:** each photo has its own licence, and Commons takes only those that allow any use
+- **What:** the photos, sounds, videos and PDF of a category, through its [API](https://www.mediawiki.org/wiki/API:Main_page) (`commons.wikimedia.org`), made for
+  programs: author, licence, size and addresses. The files themselves are not downloaded.
+- **Terms:** each file has its own licence, and Commons takes only those that allow any use
   ([its rule](https://commons.wikimedia.org/wiki/Commons:Licensing)). Aqueduc keeps CC BY, CC BY-SA, CC0 and the public domain.
 - **Allowed:** free reuse, commercial or not.
-- **Conditions:** the author, the licence and a link are quoted with the photo, a change is said, and what is made from a photo under
+- **Conditions:** the author, the licence and a link are quoted with the file, a change is said, and what is made from a file under
   CC BY-SA is shared under the same licence. The author's name is kept for that alone.
-- **Conditions of access:** one request for 50 photos, five seconds apart, once a week a category, and no other in a category once one is
+- **Conditions of access:** one request for 50 files, five seconds apart, once a week a category, and no other in a category once one is
   refused.
-- **Limits:** anyone may send a photo and file it in a category: its subject, year and place are what the author says. The licence does not
+- **Music and films:** the work and its recording each have their own rights. In France a published recording is protected for
+  [70 years](https://cms.law/en/fra/legal-updates/la-france-allonge-la-duree-de-protection-des-droits-voisins-dans-le-secteur-de-la-musique)
+  (read on 2026-12-30). A recording in the public domain in one country may not be in another: the record says to check.
+- **Limits:** anyone may send a file and file it in a category: its subject, year and place are what the author says. The licence does not
   cover the marks, the persons and the works that are seen on it.
+
+## Not used, for sounds and videos
+
+Read on 2026-12-30:
+
+- YouTube: [its terms](https://www.youtube.com/static?gl=FR&template=terms) forbid downloading and automated access without its permission.
+- Freesound: [its interface for programs](https://freesound.org/docs/api/terms_of_use.html) is free for non-commercial purposes only.
 
 ## Not found
 
