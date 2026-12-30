@@ -5,9 +5,9 @@ Aqueduc's file first, and it takes over again for whatever that file lacks. An a
 [carry Aqueduc's readers](#in-another-app) and need nothing beside it. (Called the Grand ETL until 2026-12-26.)
 
 Seven families: prices, asked for one by one (`marche/cours`), the [accounts of listed companies](#accounts-of-listed-companies),
-the [characteristics of vehicles](#characteristics-of-vehicles), [photos](#photos) with their credits, [whole lists](#whole-lists),
-on waste and on road haulage, [the pages of a site](#the-pages-of-a-site) you have the right to read, and
-[pieces of a planet](#pieces-of-a-planet).
+the [characteristics of vehicles](#characteristics-of-vehicles), [photos, sounds, videos and documents](#photos-sounds-videos-and-documents)
+with their credits, [whole lists](#whole-lists), on waste and on road haulage, [the pages of a site](#the-pages-of-a-site) you have
+the right to read, and [pieces of a planet](#pieces-of-a-planet).
 
 The prices:
 
@@ -53,6 +53,8 @@ lists = ["dechets/sites"]
 accounts = []                            # listed companies, such as "sec:<its CIK, ten figures>"
 vehicles = ["car:ford/mondeo/2007"]      # kind:make/model/year
 photos = ["Ford Mondeo Mk III"]          # categories of Wikimedia Commons
+sounds = []                              # the same, and so are videos = [] and documents = []
+sites = ["my-docs"]                      # files of etl/sites, each with the right its site is read by
 apps = false                             # true: also what the apps of the folder ask for
 keep_raw_days = 30                       # without it, every raw copy is kept
 folder = "/full/path"                    # without it, the one HUB_DATA names
@@ -70,7 +72,7 @@ aqueduc run my-rates.toml        # collects; exits with 1 when the prices gave n
 - **`keep_raw_days`** deletes, at the end of each run of the fiche, every run of `etl/raw` older than that, whichever command
   made it. The feeds, the reports, the files and the pages stay; only `replay` needs the raw copies. A folder of `etl/raw`
   that holds anything else is left alone, and said.
-- One folder takes its prices from one fiche, its accounts, its vehicles and its photos each from one, as each feed is written
+- One folder takes its prices from one fiche, its accounts, its vehicles, its photos, its sounds, its videos and its documents each from one, as each feed is written
   whole. From then on `aqueduc run`, `aqueduc accounts` or `aqueduc vehicles` alone refuses there.
 - **Your fiches stay with your private data, never in this repository**: `prices` names the titles you follow.
   [examples/](examples) has two to start from.
@@ -170,7 +172,7 @@ aqueduc vehicles    # the vehicles the apps want; a fiche names its own in vehic
 - The ratios and the tank come from Wikipedia alone, and few pages have them. A vehicle no source knows
   is in `unknown` in the report.
 
-## Photos
+## Photos, sounds, videos and documents
 
 A fiche names categories of [Wikimedia Commons](https://commons.wikimedia.org), by their title without `Category:`; the topic
 `photos/commons` then holds one record a photo.
@@ -183,6 +185,23 @@ A fiche names categories of [Wikimedia Commons](https://commons.wikimedia.org), 
   of its generation: a category named after the model alone mixes them all.
 - A photo shows a car of the model, never yours. Plates and faces may be seen on it: the right to one's image is not in the licence.
 - An empty category, or one that does not exist, is a fault.
+
+Three other kinds are read the same way, from the same categories. Nothing is downloaded either:
+
+| In a fiche | Topic | Kept | Beside the credits |
+|---|---|---|---|
+| `photos` | `photos/commons` | JPEG, PNG | `width`, `height`, `small` |
+| `sounds` | `sons/commons` | Ogg, Opus, FLAC, WAV, MP3; no MIDI | `seconds` |
+| `videos` | `videos/commons` | WebM, Ogg, MPEG | `seconds`, `width`, `height`, `still` (one image) |
+| `documents` | `documents/commons` | PDF | `pages`, `width`, `height`, `still` (its first page) |
+
+- Each record has the file's `type` and `bytes`: a video may be large, look before you take it.
+- **Music has two rights**, the work's and its recording's. A sound or a video said to be in the public domain comes with a `note`
+  that says so: its page tells in which country and why. Check it before you publish.
+- **An app asks for categories too**, when the fiche says `apps = true`: `<app>/shared/wants/sons/commons.json`, with the topic of the
+  table, holds `commons:<category>`. Spaces are written `_`, and any sign but `A-Z a-z 0-9 . / ^ - =` is `=XX`, its bytes in UTF-8:
+  `commons:Pond_=28bird=29` is « Pond (bird) ». 64 signs at most after `commons:`; a longer name goes in the fiche.
+  In the feed, `category` has the name in clear.
 
 ## Whole lists
 
@@ -287,6 +306,9 @@ aqueduc site run my-docs        # one reading; exits with 1 when it stopped befo
 - `etl/web/<name>/log.jsonl` holds each request, its answer and the basis of the run, with the SHA-256 of the agreement.
 - Pages may name persons: keep only those you have a reason to keep. Run one reading of a site at a time.
 
+**In a fiche**, `sites = ["my-docs"]` has them read by `aqueduc run` and `aqueduc daily` too, after all the rest and within one hour
+in all: the next pass goes on where it stopped. A `company` fiche refuses a `personal` site. A site with a fault leaves the others.
+
 A site that needs a script to show its text, or a key, is not read.
 
 ## In another app
@@ -366,12 +388,13 @@ All in the common folder that `HUB_DATA` names:
 | `etl/shared/open/vehicules/fiches.json` | Aqueduc: the vehicles' characteristics |
 | `etl/shared/personal/marche/cours.json` | Aqueduc: what is for its owner's personal use |
 | `etl/shared/open/dechets/*.json` | Aqueduc: the whole lists, one file a topic |
-| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, its accounts, its vehicles and its photos |
+| `etl/fiche.json` | Aqueduc: the name of the fiche that collects this folder's prices, its accounts, its vehicles, its photos, its sounds, its videos and its documents |
 | `etl/daily.json` | Aqueduc: the report of the last daily pass |
 | `etl/accounts.json` | Aqueduc: each company's last filing and when it was last checked |
 | `etl/vehicles.json` | Aqueduc: each vehicle's edition in each source and when it was last checked |
-| `etl/shared/open/photos/commons.json` | Aqueduc: the photos' authors, licences and addresses |
-| `etl/photos.json` | Aqueduc: each category's edition and when it was last checked |
+| `<app>/shared/wants/<photos, sons, videos or documents>/commons.json` | the app: categories, `commons:<category>` |
+| `etl/shared/open/<photos, sons, videos or documents>/commons.json` | Aqueduc: the files' authors, licences and addresses |
+| `etl/photos.json`, `sounds.json`, `videos.json`, `documents.json` | Aqueduc: each category's edition and when it was last checked |
 | `etl/lists.json` | Aqueduc: each list's edition and when it was last checked |
 | `etl/sites/<name>.toml` | you: the sites that may be read, and by what right |
 | `etl/shared/<open or personal>/web/<name>.json` | Aqueduc: the pages kept of a site |

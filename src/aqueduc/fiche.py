@@ -7,7 +7,8 @@
     lists = ["dechets/sites"]
     accounts = ["sec:0000000000"]    # listed companies, by their SEC number
     vehicles = ["car:ford/mondeo/2007"]
-    photos = ["Ford Mondeo Mk III"]  # categories of Wikimedia Commons
+    photos = ["Ford Mondeo Mk III"]  # categories of Wikimedia Commons; so are sounds, videos and documents
+    sites = ["my-docs"]              # files of etl/sites, each with the right its site is read by
     apps = false                     # true: also what the apps of the folder ask for
     keep_raw_days = 30               # without it, every raw copy is kept
     folder = "/full/path"            # without it, the one HUB_DATA names
@@ -25,18 +26,20 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import accounts, feed, lists, photos, vehicles
+from . import accounts, commons, crawl, feed, lists, site, vehicles
 from . import run as prices
 from .raw import prune
 from .sources import ALL, sec, stooq
 
 VERSION = 1
-HELD = ("prices", "accounts", "vehicles", "photos")
+MEDIA = tuple(k.name for k in commons.KINDS)
+HELD = ("prices", "accounts", "vehicles", *MEDIA)
+SITES_TIME = dt.timedelta(hours=1)  # for all the sites of a pass: the next one goes on
 MAX_BYTES = 256 * 1024
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 FOR = {"personal": feed.USAGES, "company": ("open",)}  # whose use, and the rights of use it may read
-KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", "photos", "apps", "folder",
-        "keep_raw_days")
+KEYS = ("fiche", "name", "usage", "prices", "lists", "accounts", "vehicles", *MEDIA, "sites", "apps",
+        "folder", "keep_raw_days")
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,10 @@ class Fiche:
     vehicles: tuple[str, ...] = ()
     keep_raw_days: int | None = None
     photos: tuple[str, ...] = ()
+    sounds: tuple[str, ...] = ()
+    videos: tuple[str, ...] = ()
+    documents: tuple[str, ...] = ()
+    sites: tuple[str, ...] = ()
 
     @property
     def rights(self) -> tuple[str, ...]:
@@ -106,8 +113,11 @@ def parse(text: str) -> Fiche:
     wrong += [why for ref in companies if (why := accounts.wrong(ref))]
     models = _strings(raw, "vehicles", wrong)
     wrong += [why for ref in models if (why := vehicles.wrong(ref))]
-    categories = _strings(raw, "photos", wrong)
-    wrong += [why for c in categories if (why := photos.wrong(c))]
+    media = {k.name: _strings(raw, k.name, wrong) for k in commons.KINDS}
+    wrong += [why for k in commons.KINDS for c in media[k.name] if (why := commons.wrong(c, k))]
+    sites = _strings(raw, "sites", wrong)
+    wrong += [f"sites: {s!r} is not the name of a file of etl/sites, without .toml" for s in sites
+              if not site.NAME.match(s)]
     wrong += [f"lists: no list on {t!r}, there are {', '.join(lists.TOPICS)}" for t in topics if t not in lists.TOPICS]
     if len(refs) > prices.MAX_REFS:
         wrong.append(f"prices: more than {prices.MAX_REFS}")
@@ -115,13 +125,14 @@ def parse(text: str) -> Fiche:
         wrong.append(f"accounts: more than {accounts.MAX_REFS}")
     if len(models) > vehicles.MAX_REFS:
         wrong.append(f"vehicles: more than {vehicles.MAX_REFS}")
-    if len(categories) > photos.MAX_CATEGORIES:
-        wrong.append(f"photos: more than {photos.MAX_CATEGORIES}")
-    if not wrong and not (refs or topics or companies or models or categories or apps):
-        wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles, photos or apps")
+    wrong += [f"{name}: more than {commons.MAX_CATEGORIES}" for name, categories in media.items()
+              if len(categories) > commons.MAX_CATEGORIES]
+    if not wrong and not (refs or topics or companies or models or any(media.values()) or sites or apps):
+        wrong.append("nothing to collect: fill in prices, lists, accounts, vehicles, "
+                     f"{', '.join(MEDIA)}, sites or apps")
     if wrong:
         raise feed.SetupError("the fiche has to be corrected:\n" + "\n".join(f"- {w}" for w in wrong))
-    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days, categories)
+    return Fiche(name, usage, refs, topics, apps, companies, folder, models, days, sites=sites, **media)
 
 
 def load(path: Path) -> Fiche:
@@ -146,7 +157,7 @@ def _holder(root: Path) -> Path:
 
 
 def _held(root: Path) -> dict[str, str]:
-    """What this folder's feeds hold (prices, accounts, vehicles, photos), and the fiche each comes from.
+    """What this folder's feeds hold (prices, accounts, vehicles, photos...), and the fiche each comes from.
 
     A feed is written whole: two fiches would erase each other's.
     """
@@ -175,9 +186,36 @@ def _models(fiche: Fiche, root: Path) -> list[str]:
     return sorted(set(fiche.vehicles) | (set(feed.read_wants(root, vehicles.TOPIC)[0]) if fiche.apps else set()))
 
 
+def _categories(fiche: Fiche, root: Path, kind: commons.Kind) -> list[str]:
+    return sorted(set(getattr(fiche, kind.name)) | (set(commons.wanted(root, kind)[0]) if fiche.apps else set()))
+
+
+def _site(fiche: Fiche, root: Path, name: str) -> site.Site:
+    """A site this fiche may read: SetupError when its file is wrong, or for another use than the fiche's."""
+    one = site.load(root, name)
+    if one.usage not in fiche.rights:
+        raise feed.SetupError("its pages are for personal use alone, a company may not collect them")
+    return one
+
+
+def _read_sites(fiche: Fiche, root: Path, now: dt.datetime, clock: Callable[[], dt.datetime]) -> dict:
+    """One reading of each site, one after the other. One whose file is wrong leaves the others."""
+    said, end = {}, clock() + SITES_TIME
+    for name in fiche.sites:
+        if clock() >= end:
+            said[name] = {"site": name, "asked": 0, "note": "the time of this pass is over, the next one reads it"}
+            continue
+        try:
+            said[name] = crawl.run(root, _site(fiche, root, name), now, clock=clock, end=end)
+        except feed.SetupError as e:
+            said[name] = {"site": name, "asked": 0, "fault": str(e)}
+    return said
+
+
 def _asks(fiche: Fiche, root: Path) -> list[str]:
     """Which of the feeds that are written whole this fiche fills."""
-    asks = (fiche.asks_prices, _companies(fiche, root), _models(fiche, root), fiche.photos)
+    asks = (fiche.asks_prices, _companies(fiche, root), _models(fiche, root),
+            *(getattr(fiche, k.name) or (fiche.apps and any(commons.wanted(root, k))) for k in commons.KINDS))
     return [what for what, asked in zip(HELD, asks, strict=True) if asked]
 
 
@@ -201,7 +239,8 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     """What a run would ask for and write. Nothing is asked, nothing is written."""
     _check_folder(fiche, root)
     out: dict = {"fiche": fiche.name, "usage": fiche.usage, "folder": str(root), "prices": {}, "lists": {},
-                 "accounts": [], "vehicles": [], "photos": list(fiche.photos), "writes": [], "notes": []}
+                 "accounts": [], "vehicles": [], **{k.name: _categories(fiche, root, k) for k in commons.KINDS},
+                 "sites": {}, "writes": [], "notes": []}
     topics = list(fiche.lists)
     if fiche.asks_prices:
         refs = _wanted(fiche, root)
@@ -223,8 +262,12 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
     if models := _models(fiche, root):
         out["vehicles"] = models
         topics.append(vehicles.TOPIC)
-    if fiche.photos:
-        topics.append(photos.TOPIC)
+    topics += [k.topic for k in commons.KINDS if out[k.name]]
+    for name in fiche.sites:
+        try:
+            out["sites"][name] = crawl.preview(root, _site(fiche, root, name), dt.datetime.now(dt.UTC))
+        except feed.SetupError as e:
+            out["sites"][name] = {"site": name, "fault": str(e)}
     known = lists.known(root)
     for s in (s for s in lists.ALL if s.TOPIC in fiche.lists):
         last = known[s.NAME] if isinstance(known.get(s.NAME), dict) else {}
@@ -238,7 +281,8 @@ def preview(fiche: Fiche, root: Path, env: Mapping[str, str]) -> dict:
 
 
 def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt.datetime,
-        env: Mapping[str, str]) -> tuple[dict, bool]:
+        env: Mapping[str, str],
+        clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> tuple[dict, bool]:
     """The fiche's collections, and whether each gave something. ``live``: opens the raw copies of a run."""
     _check_folder(fiche, root)
     said: dict = {"fiche": fiche.name}
@@ -258,13 +302,16 @@ def run(fiche: Fiche, root: Path, live: Callable[[dt.datetime], object], now: dt
         said["vehicles"] = vehicles.run(root, live(now), now, extra=fiche.vehicles, apps=fiche.apps)
         good = good and not vehicles.failed(said["vehicles"])
         now += dt.timedelta(seconds=1)
-    if "photos" in asks:
-        said["photos"] = photos.run(root, live(now), now, fiche.photos)
-        good = good and not photos.failed(said["photos"])
+    for kind in (k for k in commons.KINDS if k.name in asks):
+        said[kind.name] = commons.run(root, live(now), now, getattr(fiche, kind.name), kind, apps=fiche.apps)
+        good = good and not commons.failed(said[kind.name])
         now += dt.timedelta(seconds=1)
     if fiche.lists:
         said["lists"] = lists.run(root, live(now), now, fiche.lists)
         good = good and not any("fault" in x for x in said["lists"]["lists"].values())
+    if fiche.sites:
+        said["sites"] = _read_sites(fiche, root, now, clock)
+        good = good and not any("fault" in x for x in said["sites"].values())
     if fiche.keep_raw_days:
         said["raw"] = prune(root, fiche.keep_raw_days, now)
         good = good and "fault" not in said["raw"]
